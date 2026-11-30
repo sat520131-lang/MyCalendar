@@ -1,5 +1,5 @@
 /* マイカレンダー: 単一ファイルのアプリシェルをcache-firstで保存する最小構成のService Worker */
-var CACHE = "mycal-shell-v4";
+var CACHE = "mycal-shell-v5";
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
     return Promise.all(["./", "./manifest.webmanifest", "./icon-192.png", "./icon-180.png", "./icon-512.png"].map(function(u){

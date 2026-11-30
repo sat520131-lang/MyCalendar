@@ -28,7 +28,7 @@
         min-height:12px;
         z-index:2147483647;
         pointer-events:none;
-        background-color:#c0453e; /* テーマ色（ステータスバー領域に反映される） */
+        background-color:var(--theme-deep, #c0453e); /* アクティブなテーマの背景色に追従（ステータスバー領域に反映される） */
         -webkit-background-clip:text;
         background-clip:text;
       }
@@ -89,7 +89,7 @@
       header{
         display:flex; align-items:center; gap:2px; padding:2px 8px 6px;
         border-bottom:1px solid var(--line-soft);
-        background:var(--theme-deep); /* P4: ヘッダーは常に不透明（すりガラス状に見えないよう固定） */
+        background:var(--sheet); /* P4: ヘッダー（年月表示）はリフィル（用紙）色。不透明は維持 */
       }
       .title-block{ flex:1; min-width:0; padding-left:4px; }
       .title-block .ym{ font-size:20px; font-weight:600; letter-spacing:.02em; line-height:1.15; white-space:nowrap; }
