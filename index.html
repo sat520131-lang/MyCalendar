@@ -18,6 +18,20 @@
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
       [role="button"][tabindex]:focus-visible{ outline:2px solid var(--theme); outline-offset:-2px; }
+      /* P4-iOS: iOS 27以降のPWAで上端に強制されるブラーを消すワークアラウンド。
+         上端に不透明背景を持つposition:fixed要素があるとiOSはステータスバー領域を
+         その要素の背景色でベタ塗りする（ブラー省略）。background-clip:textで
+         要素自体は画面に描画されないため見た目は変わらない。 */
+      .ios-blur-fix{
+        position:fixed; top:0; left:0; right:0;
+        height:env(safe-area-inset-top, 24px);
+        min-height:12px;
+        z-index:2147483647;
+        pointer-events:none;
+        background-color:#c0453e; /* テーマ色（ステータスバー領域に反映される） */
+        -webkit-background-clip:text;
+        background-clip:text;
+      }
 
       :root{
         --theme:#d9534f;
@@ -494,6 +508,7 @@
     </style>
   </head>
   <body>
+    <div class="ios-blur-fix" aria-hidden="true"></div>
     <div class="app" id="app">
       <div class="sheet">
         <header>
