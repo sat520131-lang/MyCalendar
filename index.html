@@ -164,7 +164,7 @@
       .cell .ev{ font-size:9.5px; padding:0 1px; letter-spacing:-.02em; }
       .std-grid{ flex:1; min-height:0; grid-template-rows:repeat(6, minmax(0,1fr)); padding-bottom:4px; }
       .wcol.is-sel{ background:var(--sheet-2); background:color-mix(in srgb, var(--theme) 9%, transparent); }
-      .wk-sticky, .dy-sticky{ position:sticky; top:0; z-index:6; background:var(--sheet); }
+      .wk-sticky, .dy-sticky{ position:-webkit-sticky; position:sticky; top:0; z-index:6; background:var(--sheet); } /* P6: 日ビューの大きな日付はスクロールで隠れない */
       .dy-sticky{ border-bottom:1px solid var(--line-soft); }
       .wall .w-ev, .wt .w-ev{ white-space:nowrap; text-overflow:ellipsis; }
       .wall .w-ev{ padding:2px 1px; font-size:10px; }
@@ -273,14 +273,13 @@
       .w-ev time{ display:block; font-size:9.5px; opacity:.85; }
 
       /* week card views (Staccal 2 style, split left/right) */
-      .wk-wrap{ flex:1; min-height:0; display:flex; gap:6px; padding:6px; }
-      .wk-col{ flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+      .wk-wrap{ flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr 1fr; grid-auto-flow:column; gap:6px; padding:6px; } /* P6: 行の高さを左右で共有（木金＝月〜水と同じ） */
+      .wk-pair{ display:flex; flex-direction:column; gap:6px; min-height:0; }
+      .wk-pair .wk-card{ flex:1 1 0; min-height:0; }
       .wk-card{
         border:1px solid var(--line); border-radius:10px; background:var(--sheet);
         padding:6px 8px; overflow:hidden; cursor:pointer; display:flex; flex-direction:column; min-height:0;
-        flex:2 1 0; /* P5: 平日は同じ高さ */
       }
-      .wk-card.half{ flex:1 1 0; } /* P5: 土日は半分の高さ */
       .wk-card.is-sel{ box-shadow:inset 0 0 0 1.5px var(--theme); background:var(--sheet); background:color-mix(in srgb, var(--theme) 7%, var(--sheet)); }
       .wk-head{ display:flex; align-items:baseline; gap:6px; flex:none; }
       .wk-num{ font-size:20px; font-weight:700; line-height:1.05; }
@@ -353,6 +352,8 @@
       .set-cal .cname{ flex:1; min-width:0; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
       .set-cal .cal-vis{ display:flex; align-items:center; gap:4px; flex:none; font-size:11px; color:var(--ink-2); }
       .set-cal .cal-vis input{ width:20px; height:20px; min-height:0; }
+      .set-cal .cedit{ flex:none; font-size:11px; font-weight:600; color:var(--accent-text); border:1px solid var(--line); border-radius:8px; padding:4px 8px; background:var(--sheet); cursor:pointer; }
+      .gest-list{ margin:4px 0 0; padding-left:18px; font-size:12.5px; line-height:1.9; color:var(--ink); }
       .ev-detail .ttl{ display:flex; align-items:center; gap:8px; font-size:16px; font-weight:700; padding:2px 0 8px; }
       .ev-detail .ttl i{ width:12px; height:12px; border-radius:4px; flex:none; }
       .ev-detail .row{ display:flex; gap:10px; padding:8px 0; border-top:1px solid var(--line-soft); font-size:13.5px; }
@@ -513,9 +514,9 @@
       .sp-note{ padding:10px 14px; }
       html, body, .app{ touch-action:manipulation; } /* P5: 範囲外タップでの拡大を禁止 */
       .detail, .detail.open{ max-height:none; transition:none; overflow:visible; }
-      .detail{ display:none; flex:none; height:var(--detail-h, 190px); flex-direction:column; border-top:1px solid var(--line-soft); background:var(--sheet); }
+      .detail{ display:none; flex:none; height:236px; flex-direction:column; border-top:1px solid var(--line-soft); background:var(--sheet); } /* P6: 境界は固定（予定4件分）。それ以上はスクロール */
       .detail.open{ display:flex; }
-      .detail-grip{ flex:none; height:22px; display:flex; align-items:center; justify-content:center; touch-action:none; cursor:row-resize; }
+      .detail-grip{ display:none; } /* P6: 可変ガイドは廃止 */
       .detail-grip span{ width:40px; height:4px; border-radius:2px; background:var(--ink-3); opacity:.55; }
       .detail-in{ flex:1; min-height:0; overflow-y:auto; padding:0 14px 10px; -webkit-overflow-scrolling:touch; }
       .scrim{ visibility:hidden; transition:opacity .2s, visibility 0s linear .2s; }
@@ -619,6 +620,7 @@
         <div class="color-row"><span>用紙の色</span><input type="color" id="ccPaper" /></div>
         <div class="color-row"><span>文字の色</span><input type="color" id="ccInk" /></div>
         <div class="color-row"><span>今日のマーカーの色</span><input type="color" id="ccToday" /></div>
+        <div class="pal-note" id="ccWarn" hidden></div>
       </div>
 
       <h4>リフィル（用紙）</h4>
@@ -629,9 +631,7 @@
         <button class="refill" data-refill="auto"><span class="chip" style="background:linear-gradient(90deg,#ffffff 50%,#26262b 50%)"></span>自動</button>
       </div>
 
-      <h4>暦</h4>
-      <label class="set-check"><input type="checkbox" id="showHolidaysChk" /><span class="grow">祝日を表示する</span></label>
-      <label class="set-check"><input type="checkbox" id="showRokuyoChk" /><span class="grow">六曜を表示する</span></label>
+      <p class="home-note" style="margin-top:2px">祝日は常に表示されます。</p>
 
       <h4>同期する期間</h4>
       <div class="set-row" style="border-top:0">
@@ -639,11 +639,15 @@
         <span style="font-size:13px;font-weight:600;flex:none">約26か月</span>
       </div>
 
-      <h4>ツールバーに表示するビュー（最大5つ）</h4>
+      <h4>ツールバーに表示するビュー</h4>
       <div id="viewToggleList"></div>
 
       <h4>ジェスチャー</h4>
-      <p class="home-note" style="margin-top:2px">予定を長押しドラッグで移動・コピー／日をダブルタップで予定を追加／左右スワイプで前後の期間へ移動（月：前月・翌月、週：前週・翌週）。</p>
+      <ul class="gest-list">
+        <li>予定を長押しドラッグ：移動・コピー</li>
+        <li>日をダブルタップ：予定を追加</li>
+        <li>左右スワイプ：前後の期間へ（月：前月・翌月／週：前週・翌週）</li>
+      </ul>
       </div>
 
       <div id="atab-cal" hidden>
@@ -682,6 +686,19 @@
           <div><label for="evAlert">通知</label><select id="evAlert"></select></div>
           <div class="pal-note" style="margin-top:2px">通知はGoogleカレンダー側で鳴ります（端末内保存の予定は通知されません）。</div>
         </div>
+        <div class="form-row">
+          <div><label for="evRepeat">繰り返し</label>
+            <select id="evRepeat">
+              <option value="none">繰り返しなし</option>
+              <option value="daily">毎日</option>
+              <option value="weekly">毎週</option>
+              <option value="monthly">毎月</option>
+              <option value="yearly">毎年</option>
+            </select>
+          </div>
+          <div id="evRepeatUntilBox" hidden><label for="evRepeatUntil">繰り返し終了日</label><input id="evRepeatUntil" type="date" /></div>
+        </div>
+        <div class="pal-note" id="evRepeatNote" hidden></div>
         <label for="evDesc">メモ</label>
         <textarea id="evDesc"></textarea>
         <div class="form-msg" id="evMsg"></div>
@@ -713,6 +730,7 @@
       <h3 class="pop-title">予定を削除しますか？</h3>
       <p class="drop-msg" id="delMsg"></p>
       <button class="del-btn" type="button" id="delConfirmBtn" style="margin-top:10px">削除する</button>
+      <button class="pop-link" type="button" id="delSeriesBtn" hidden>この繰り返しをすべて削除</button>
       <button class="pop-close" data-close>キャンセル</button>
     </div>
 
@@ -736,6 +754,15 @@
       function mixColor(a, b, p){ var A=hexRgb(a), B=hexRgb(b); return "rgb("+Math.round(A[0]+(B[0]-A[0])*p)+","+Math.round(A[1]+(B[1]-A[1])*p)+","+Math.round(A[2]+(B[2]-A[2])*p)+")"; }
       function shade(a, p){ return p<0 ? mixColor(a, "#000000", -p) : mixColor(a, "#ffffff", p); }
       function luminance(h){ var c=hexRgb(h); return (0.299*c[0]+0.587*c[1]+0.114*c[2])/255; }
+      /* P6: カスタムテーマの文字・用紙コントラスト警告（WCAG 4.5:1基準） */
+      function relLum(hex){ var c = hexRgb(hex).map(function(v){ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126*c[0] + 0.7152*c[1] + 0.0722*c[2]; }
+      function contrastRatio(a, b){ var l1 = relLum(a), l2 = relLum(b); return (Math.max(l1,l2) + 0.05) / (Math.min(l1,l2) + 0.05); }
+      function updateCcWarn(){
+        var w = document.getElementById("ccWarn"); if (!w) return;
+        var r = contrastRatio(settings.customTheme.ink, settings.customTheme.paper);
+        if (r < 4.5){ w.hidden = false; w.textContent = "⚠ 文字と用紙のコントラストが低めです（" + r.toFixed(2) + ":1）。読みにくい場合は「文字の色」か「用紙の色」を調整してください（推奨4.5:1以上）。"; }
+        else w.hidden = true;
+      }
 
       /* ================= Japanese holidays (rule-based) ================= */
       function buildHolidays(){
@@ -784,28 +811,6 @@
       }
       var HOLIDAYS = buildHolidays();
 
-      /* ================= Rokuyo (from lunar calendar) ================= */
-      var ROKUYO_NAMES = ["大安","赤口","先勝","友引","先負","仏滅"];
-      var lunarFmt = null;
-      try { lunarFmt = new Intl.DateTimeFormat("en-u-ca-chinese", { month:"numeric", day:"numeric" }); } catch(e){ lunarFmt = null; }
-      var rokuyoCache = {};
-      function rokuyoOf(k){
-        if (rokuyoCache[k] !== undefined) return rokuyoCache[k];
-        var name = "";
-        if (lunarFmt){
-          try {
-            var parts = lunarFmt.formatToParts(parseKey(k)), lm = 0, ld = 0;
-            for (var i=0;i<parts.length;i++){
-              /* P2-16: 閏月(bis)は翌月として数える（(旧暦月+日)%6簡略式の概算補正） */
-              if (parts[i].type === "month") lm = parseInt(parts[i].value, 10) + (/bis|intercalary/i.test(parts[i].value) ? 1 : 0);
-              if (parts[i].type === "day") ld = parseInt(parts[i].value, 10);
-            }
-            if (lm && ld) name = ROKUYO_NAMES[(lm + ld) % 6];
-          } catch(e){ name = ""; }
-        }
-        rokuyoCache[k] = name;
-        return name;
-      }
 
       /* ================= settings ================= */
       var VIEW_DEFS = [
@@ -825,6 +830,11 @@
       var THEME_PRESETS = [
         { id:"red",  name:"スタッカルレッド", theme:"#d9534f", deep:"#c0453e", refill:"white", backdrop:"#dedbd6" },
         { id:"blue", name:"オーシャンブルー", theme:"#4a7fb5", deep:"#38648f", refill:"white", backdrop:"#d8dde2" },
+        { id:"sky",  name:"スカイ",           theme:"#3b82f6", deep:"#2563eb", refill:"white", backdrop:"#dbe4ef" },
+        { id:"green",name:"フォレスト",       theme:"#34a06a", deep:"#27855a", refill:"white", backdrop:"#dde8e0" },
+        { id:"purple",name:"ロイヤルパープル", theme:"#8b5cf6", deep:"#7445e0", refill:"white", backdrop:"#e6e0ef" },
+        { id:"orange",name:"サンセット",       theme:"#f97316", deep:"#e2600a", refill:"white", backdrop:"#f2e4d8" },
+        { id:"pink", name:"ローズ",           theme:"#ec4899", deep:"#d13a85", refill:"white", backdrop:"#f0dde8" },
         { id:"dark", name:"ミッドナイト",     theme:"#4a5064", deep:"#333947", refill:"dark",  backdrop:"#101014" }
       ];
       var REFILLS = {
@@ -842,7 +852,6 @@
         refill: "auto",
         weekStart: 1,
         showHolidays: true,
-        showRokuyo: true,
         syncRange: "all",
         enabledViews: ["month", "week", "day", "list"],
         gestures: { drag:true, dbltap:true, longpress:true, swipeDelete:true, swipeNav:true, twoFingerSwipe:true },
@@ -868,7 +877,7 @@
             } else settings[k] = s[k];
           });
         } catch(e){}
-        settings.enabledViews = settings.enabledViews.filter(function(id){ return !!VIEW_DEF_MAP[id]; }).slice(0, 5);
+        settings.enabledViews = settings.enabledViews.filter(function(id){ return !!VIEW_DEF_MAP[id]; }); /* P6: 表示数の上限は撤廃 */
         if (!settings.enabledViews.length) settings.enabledViews = ["month"];
         if (!VIEW_DEF_MAP[settings.lastView]) settings.lastView = "month";
         /* startup view is fixed to the last-used view */
@@ -878,6 +887,7 @@
         settings.gestures.longpress = false; settings.gestures.swipeDelete = false; settings.gestures.twoFingerSwipe = false;
         settings.weekStart = 1; /* P5: 週の始まりは月曜日固定 */
         settings.gestures.drag = true; settings.gestures.dbltap = true; settings.gestures.swipeNav = true; /* P5: ジェスチャーは常時有効 */
+        settings.showHolidays = true; settings.showRokuyo = false; /* P6: 祝日常時表示・六曜廃止 */
       }
       function viewEnabled(id){ return settings.enabledViews.indexOf(id) >= 0; }
 
@@ -918,6 +928,7 @@
           root.setProperty("--sun", r.sun); root.setProperty("--sat", r.sat); root.setProperty("--today", r.today);
           root.setProperty("--accent-text", rk0 === "dark" ? mixColor(preset.theme, "#ffffff", 0.5) : preset.deep);
         }
+        updateCcWarn(); /* P6: カスタム色のコントラスト警告 */
         document.querySelectorAll("#presetRow .preset").forEach(function(b){
           b.classList.toggle("on", b.getAttribute("data-preset") === settings.themePreset);
         });
@@ -992,7 +1003,7 @@
       events = buildSampleEvents();
 
       function calById(id){ for (var i=0;i<calendars.length;i++) if (calendars[i].id===id) return calendars[i]; return null; }
-      function isVisible(e){ return !hiddenCals[e.calendarId] && !(settings.showHolidays && /#holiday@group\.v\.calendar\.google\.com$/.test(e.calendarId)); }
+      function isVisible(e){ return !hiddenCals[e.calendarId]; } /* P6: 祝日カレンダーは常に表示 */
       function cmpEv(a, b){
         if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
         if (a.timeLabel !== b.timeLabel) return a.timeLabel < b.timeLabel ? -1 : 1;
@@ -1016,8 +1027,7 @@
         return (dayIdx[k] || []).filter(isVisible);
       }
       function findEvent(uid){ for (var i=0;i<events.length;i++) if (events[i].uid===uid) return events[i]; return null; }
-      function holOf(k){ return settings.showHolidays ? (HOLIDAYS[k] || null) : null; }
-      function rokOf(k){ return settings.showRokuyo ? rokuyoOf(k) : ""; }
+      function holOf(k){ return HOLIDAYS[k] || null; } /* P6: 祝日は常時表示 */
 
       /* ================= sync status UI ================= */
       var syncDot = document.getElementById("syncDot");
@@ -1314,6 +1324,7 @@
           timeLabel: timeLabel, startTime: startTime, endTime: endTime,
           startDateObj: startDateObj,
           writable: (cal.accessRole === "owner" || cal.accessRole === "writer"),
+          recLabel: rrLabel(it.recurrence && it.recurrence[0]),
           rem: it.reminders ? { d: !!it.reminders.useDefault, o: (it.reminders.overrides || []).filter(function(r){ return r.method === "popup"; }).map(function(r){ return r.minutes; }) } : null
         };
       }
@@ -1337,6 +1348,19 @@
         var av = document.getElementById("evAlert").value;
         if (av !== alertInit){
           body.reminders = av === "default" ? { useDefault: true } : av === "none" ? { useDefault: false, overrides: [] } : { useDefault: false, overrides: [{ method: "popup", minutes: +av }] };
+        }
+        var rep = document.getElementById("evRepeat").value;
+        if (rep !== "none" && !(cur && !cur.local && cur.recLabel)){ /* P6: Googleの既存繰り返しは上書きしない */
+          var freq = { daily:"DAILY", weekly:"WEEKLY", monthly:"MONTHLY", yearly:"YEARLY" }[rep];
+          var ru = document.getElementById("evRepeatUntil").value, until = "";
+          if (ru){
+            if (allDay) until = ";UNTIL=" + ru.replace(/-/g, "");
+            else {
+              var udt = new Date(ru + "T" + (document.getElementById("evEnd").value || "23:59") + ":00");
+              until = ";UNTIL=" + udt.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+            }
+          }
+          body.recurrence = ["RRULE:FREQ=" + freq + until];
         }
         return body;
       }
@@ -1406,12 +1430,35 @@
       }
       function deleteEditing(){ if (editingUid) requestDeleteEvent(editingUid); }
       /* save the form as an on-device event while Google is not connected */
+      /* ===== P6: 繰り返し予定（ローカルは個別展開、GoogleはRRULEで保存） ===== */
+      var REPEAT_LABELS = { daily:"毎日", weekly:"毎週", monthly:"毎月", yearly:"毎年" };
+      function rrLabel(rr){
+        if (!rr) return "";
+        var m = /FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/i.exec(rr); if (!m) return "";
+        var u = /UNTIL=([0-9]{8})/.exec(rr);
+        return (REPEAT_LABELS[m[1].toLowerCase()] || "") + (u ? "（" + u[1].slice(0,4) + "/" + u[1].slice(4,6) + "/" + u[1].slice(6,8) + "まで）" : "");
+      }
+      function genOccurrences(freq, startKey, untilKey){
+        var out = [], d = parseKey(startKey), cap = 400;
+        var end = untilKey || key(new Date(d.getFullYear()+2, d.getMonth(), d.getDate()));
+        while (out.length < cap){
+          var k = key(d); if (k > end) break;
+          out.push(k);
+          if (freq === "daily") d.setDate(d.getDate()+1);
+          else if (freq === "weekly") d.setDate(d.getDate()+7);
+          else if (freq === "monthly"){ var day = d.getDate(); d.setMonth(d.getMonth()+1); if (d.getDate() !== day) d.setDate(0); }
+          else d.setFullYear(d.getFullYear()+1);
+        }
+        return out;
+      }
       function saveLocalFromForm(title, date){
         var allDay = document.getElementById("evAllDay").checked;
         var t1 = document.getElementById("evTime").value || "10:00";
         var t2 = document.getElementById("evEnd").value || "11:00";
         var loc = document.getElementById("evLoc").value.trim();
         var desc = document.getElementById("evDesc").value;
+        var rep = document.getElementById("evRepeat").value;
+        var repUntil = document.getElementById("evRepeatUntil").value;
         var d = parseKey(date); var ed = document.getElementById("evEndDate").value || date; if (ed < date) ed = date; var nx = parseKey(ed); nx.setDate(nx.getDate()+1);
         var cur = editingUid ? findEvent(editingUid) : null;
         if (cur && cur.local){
@@ -1422,7 +1469,7 @@
           cur.startDateObj = d;
         } else {
           var localCount = events.filter(function(x){ return x.local; }).length;
-          events.push({
+          var base = {
             uid: "local\n" + Date.now(),
             id: "local-" + Date.now(),
             calendarId: "__local",
@@ -1433,7 +1480,20 @@
             startTime: allDay ? "" : t1, endTime: allDay ? "" : t2,
             startDateObj: d,
             writable: true, local: true
-          });
+          };
+          if (rep !== "none"){
+            /* P6: 繰り返し（ローカル）は各回を個別の予定として展開。seriesIdでまとめて削除できる */
+            var sid = "series\n" + Date.now();
+            var span = Math.round((parseKey(base.endKeyExcl) - d) / 86400000);
+            genOccurrences(rep, date, repUntil || "").forEach(function(k, i){
+              var o = Object.assign({}, base);
+              o.uid = base.uid + "-" + i; o.id = base.id + "-" + i;
+              o.startKey = k; o.endKeyExcl = addDays(k, span);
+              o.startDateObj = parseKey(k);
+              o.seriesId = sid; o.recLabel = REPEAT_LABELS[rep];
+              events.push(o);
+            });
+          } else events.push(base);
         }
         saveLocal();
         closePops();
@@ -1559,6 +1619,8 @@
       function renderSetCalList(){
         var w = document.getElementById("setCalList"); w.innerHTML = "";
         if (!calendars.length){ w.innerHTML = '<div class="pal-note">Googleカレンダーに接続すると、表示・非表示とカレンダーごとの色を設定できます。</div>'; return; }
+        var hint = document.createElement("div"); hint.className = "pal-note";
+        hint.textContent = "色を変えたいカレンダーの「色を変更」ボタン（または左の色チップ）をタップ。チェックで表示・非表示を切り替えられます。"; /* P6 */
         calendars.forEach(function(cal){
           var row = document.createElement("div"); row.className = "set-cal";
           var dot = document.createElement("button"); dot.type = "button"; dot.className = "cdot"; dot.style.background = cal.color;
@@ -1574,7 +1636,9 @@
           });
           var t = document.createElement("span"); t.textContent = "表示";
           lab.appendChild(cb); lab.appendChild(t);
-          row.appendChild(dot); row.appendChild(nm); row.appendChild(lab);
+          var ed = document.createElement("button"); ed.type = "button"; ed.className = "cedit"; ed.textContent = "色を変更";
+          ed.addEventListener("click", function(){ openCalColorPicker(cal); });
+          row.appendChild(dot); row.appendChild(nm); row.appendChild(lab); row.appendChild(ed);
           w.appendChild(row);
         });
       }
@@ -1647,7 +1711,6 @@
         s.setDate(s.getDate() - ((s.getDay() - settings.weekStart + 7) % 7));
         return s;
       }
-      var monthMax = 3;
       function multiOf(e){ return addDays(e.endKeyExcl, -1) > e.startKey; }
       function weekSlots(wKey){
         var days = [], list = [], seen = {}, out = {}, slots = [];
@@ -1663,14 +1726,13 @@
         return { out: out, n: slots.length };
       }
       function cellHTML(d, inMonth, big, ms){
-        var k = key(d), evs = evsOn(k), hol = holOf(k), rok = rokOf(k);
+        var k = key(d), evs = evsOn(k), hol = holOf(k);
         var cls = "cell " + dowClass(d) + (inMonth ? "" : " dim") + (hol ? " is-hol" : "")
           + (k===key(TODAY) ? " is-today" : "") + (k===key(selected) ? " is-sel" : "");
         var h = '<div class="'+cls+'" data-date="'+k+'" role="button" tabindex="0" aria-label="'+(d.getMonth()+1)+'月'+d.getDate()+'日">'
           + '<span class="dnum">'+d.getDate()+'</span>';
         if (hol) h += '<span class="hol">'+hol+'</span>';
-        if (rok && !hol) h += '<span class="rok'+(rok==="大安"?" good":"")+'">'+rok+'</span>';
-        var max = big ? monthMax : 2, singles = evs;
+        var max = 2, singles = evs; /* P6: 月グリッドは2件まで、残りは「他○件」 */
         if (ms && ms.n){
           singles = evs.filter(function(e){ return !multiOf(e); });
           for (var si = 0; si < ms.n; si++){
@@ -1737,11 +1799,10 @@
           h += '<div class="vlist-month">'+monthLabelHTML(base.getFullYear(), base.getMonth());
           var days = new Date(base.getFullYear(), base.getMonth()+1, 0).getDate();
           for (var dd=1; dd<=days; dd++){
-            var d = new Date(base.getFullYear(), base.getMonth(), dd), k = key(d), evs = evsOn(k), hol = holOf(k), rok = rokOf(k);
+            var d = new Date(base.getFullYear(), base.getMonth(), dd), k = key(d), evs = evsOn(k), hol = holOf(k);
             h += '<div class="dayrow '+dowClass(d)+(hol?" is-hol":"")+(k===key(TODAY)?" is-today":"")+'" data-date="'+k+'" role="button" tabindex="0">'
               + '<div class="dcol"><b>'+dd+'</b><span>'+DOW[d.getDay()]+'</span></div><div class="ecol">';
             if (hol) h += '<div class="l-ev" style="color:var(--sun)"><span>'+hol+'（祝日）</span></div>';
-            if (rok) h += '<div class="l-ev" style="color:var(--ink-2)"><span>六曜：'+rok+'</span></div>';
             if (!evs.length && !hol) h += '<div class="empty">予定なし</div>';
             evs.forEach(function(e){
               h += '<div class="sw"><span class="sw-bg" aria-hidden="true">削除</span><div class="l-ev" data-ev="'+esc(e.uid)+'" role="button" title="タップで詳細"><i style="background:'+e.color+'"></i><time>'+esc(e.timeLabel)+'</time><span>'+esc(e.title)+'</span></div></div>';
@@ -1754,8 +1815,6 @@
       }
       function renderMonth(){
         var y = stdCursor.getFullYear(), m = stdCursor.getMonth();
-        /* P5: 月送りボタンと重複する年月ラベルは廃止（ヘッダー表示＋スワイプで移動）。グリッドは曜日行の直下から */
-        var rh = (stage.clientHeight - 4) / 6; monthMax = rh > 40 ? Math.max(1, Math.min(5, Math.floor((rh - 36) / 13))) : 3;
         document.getElementById("view-month").innerHTML = monthGridHTML(y, m, true);
       }
       function wkNavHTML(s){
@@ -1783,13 +1842,12 @@
       }
       function weekStartKeyHas(s, k){ var e = addDays(key(s), 7); return k >= key(s) && k < e; }
       function wkCardHTML(d){
-        var k = key(d), evs = evsOn(k), hol = holOf(k), rok = rokOf(k);
-        var half = d.getDay()===0 || d.getDay()===6; /* P5: 土日は半分の高さ */
-        var h = '<div class="wk-card '+dowClass(d)+(half?" half":"")+(hol?" is-hol":"")+(k===key(TODAY)?" is-today":"")+(k===key(selected)?" is-sel":"")
+        var k = key(d), evs = evsOn(k), hol = holOf(k);
+        var h = '<div class="wk-card '+dowClass(d)+(hol?" is-hol":"")+(k===key(TODAY)?" is-today":"")+(k===key(selected)?" is-sel":"")
           + '" data-date="'+k+'" role="button" tabindex="0">'
           + '<div class="wk-head"><span class="wk-num">'+d.getDate()+'</span><span class="wk-dow">'+DOW[d.getDay()]+'</span>'
           + (hol ? '<span class="wk-hol">'+hol+'</span>' : '')
-          + (rok ? '<span class="wk-rok">'+rok+'</span>' : '') + '</div><div class="wk-evs">';
+ + '</div><div class="wk-evs">';
         if (!evs.length) h += '<div class="wk-none">予定なし</div>';
         evs.slice(0,6).forEach(function(e){
           h += '<div class="wk-ev" data-ev="'+esc(e.uid)+'" style="background:'+e.color+';color:'+fg(e.color)+'">' + (e.allDay ? "" : "<time>"+esc(e.startTime)+"</time>") + esc(e.title) + "</div>";
@@ -1797,24 +1855,24 @@
         if (evs.length > 6) h += '<div class="wk-more">他 '+(evs.length-6)+' 件</div>';
         return h + "</div></div>";
       }
-      /* P5: 週カードは左=月〜水・右=木〜日。平日は同じ高さ、土日は半分ずつで1日分に収める */
+      /* P6: 左列=月・火・水、右列=木・金＋（土日の半分×2）。3行グリッドで行高さを共有するため木・金は月〜水と同じ高さ */
       function renderWeekCards(){
         var s = weekStartOf(selected);
         var days = [];
         for (var i=0;i<7;i++) days.push(new Date(s.getFullYear(), s.getMonth(), s.getDate()+i));
-        var h = wkNavHTML(s) + '<div class="wk-wrap"><div class="wk-col">'
-          + days.slice(0,3).map(wkCardHTML).join("")
-          + '</div><div class="wk-col">'
-          + days.slice(3).map(wkCardHTML).join("")
-          + "</div></div>";
+        var h = wkNavHTML(s) + '<div class="wk-wrap">'
+          + wkCardHTML(days[0]) + wkCardHTML(days[1]) + wkCardHTML(days[2])
+          + wkCardHTML(days[3]) + wkCardHTML(days[4])
+          + '<div class="wk-pair">' + wkCardHTML(days[5]) + wkCardHTML(days[6]) + '</div>'
+          + '</div>';
         document.getElementById("view-week").innerHTML = h;
       }
       var daySeen = "", HH = 44;
       function renderDay(){
-        var k = key(selected), evs = evsOn(k), hol = holOf(k), rok = rokOf(k);
+        var k = key(selected), evs = evsOn(k), hol = holOf(k);
         var h = '<div class="dy-sticky"><div class="day-hero"><div class="big">'+selected.getDate()+'</div>'
           + '<div class="dow '+dowClass(selected)+'">'+selected.getFullYear()+'年'+(selected.getMonth()+1)+'月 '+DOW[selected.getDay()]+'曜日'
-          + (hol ? ' ・ <span style="color:var(--sun)">'+hol+'</span>' : '') + (rok ? ' ・ '+rok : '') + (k===key(TODAY) ? ' ・ <span style="color:var(--sun);font-weight:700">今日</span>' : '') + '</div></div><div class="timeline">';
+          + (hol ? ' ・ <span style="color:var(--sun)">'+hol+'</span>' : '') + (k===key(TODAY) ? ' ・ <span style="color:var(--sun);font-weight:700">今日</span>' : '') + '</div></div><div class="timeline">';
         var tm = [];
         evs.forEach(function(e){
           if (!e.allDay){ tm.push(e); return; }
@@ -1909,34 +1967,12 @@
 
       /* ================= detail panel ================= */
       var detail = document.getElementById("detail"), detailIn = document.getElementById("detailIn");
-      var lastDetailSig = "", curDetailH = 190;
-      /* P5: 「予定2件＋他○件」が月グリッドに見える高さを上限として境界を制限する（実測値ベース） */
-      function monthRowNeedH(){
-        var c = document.querySelector("#view-month .cell");
-        var ev = c ? c.querySelector(".ev") : null;
-        var evH = ev ? ev.offsetHeight + 2 : 16;
-        var sub = 14;
-        if (c){
-          var hol = c.querySelector(".hol"), rok = c.querySelector(".rok");
-          if (hol) sub = hol.offsetHeight + 1; else if (rok) sub = rok.offsetHeight + 1;
-        }
-        return 20 + sub + evH * 3 + 8; /* 日付＋祝日等の行＋予定2件＋「他○件」＋余白 */
-      }
-      function applyDetailH(h){
-        var sh = document.querySelector(".sheet");
-        var wd = document.getElementById("wdays");
-        var fixed = (wd && wd.offsetHeight ? wd.offsetHeight : 24) + 6;
-        var cc = document.getElementById("connectCardSlot");
-        if (cc && cc.firstElementChild) fixed += cc.offsetHeight;
-        var max = Math.max(90, sh.clientHeight - fixed - monthRowNeedH() * 6);
-        curDetailH = Math.max(64, Math.min(h, max));
-        document.documentElement.style.setProperty("--detail-h", curDetailH + "px");
-      }
+      var lastDetailSig = "";
       function showDetail(k){
         if (!(currentView === "month" || currentView === "vgrid" || currentView === "week")){ detail.classList.remove("open"); lastDetailSig = "c"; return; }
-        var d = parseKey(k), evs = evsOn(k), hol = holOf(k), rok = rokOf(k);
+        var d = parseKey(k), evs = evsOn(k), hol = holOf(k);
         var h = '<h3>'+(d.getMonth()+1)+'月'+d.getDate()+'日（'+DOW[d.getDay()]+'）'
-          + (k===key(TODAY) ? '<small>今日</small>' : '') + (hol ? '<span class="hol-name">'+hol+'</span>' : '') + (rok ? '<span class="rok-name">'+rok+'</span>' : '') + '</h3>';
+          + (k===key(TODAY) ? '<small>今日</small>' : '') + (hol ? '<span class="hol-name">'+hol+'</span>' : '') + '</h3>';
         if (!evs.length) h += '<div class="d-none">予定はありません</div>';
         evs.forEach(function(e){
           h += '<button type="button" class="d-ev" data-ev="'+esc(e.uid)+'"><i style="background:'+e.color+'"></i><time>'+esc(e.timeLabel)+'</time><span class="t">'+esc(e.title)+'</span>'
@@ -1945,8 +1981,6 @@
         h += '<button class="d-add" id="dAdd">＋ この日に予定を追加</button>';
         detailIn.innerHTML = h;
         detail.classList.add("open");
-        var sig = "o" + curDetailH;
-        if (sig !== lastDetailSig){ lastDetailSig = sig; if (currentView === "month") requestAnimationFrame(function(){ renderMonth(); }); }
         detailIn.querySelectorAll("[data-ev]").forEach(function(b){
           b.addEventListener("click", function(){ openEventDetail(b.getAttribute("data-ev")); });
         });
@@ -1966,7 +2000,7 @@
         var wkBtn = e.target.closest("[data-wkshift]");
         if (wkBtn){
           selected = clampDay(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + 7 * parseInt(wkBtn.getAttribute("data-wkshift"), 10)));
-          slideTo(parseInt(wkBtn.getAttribute("data-wkshift"), 10), function(){ renderWeek(); renderWeekCards(); markSelected(); showDetail(key(selected)); syncTitle(); });
+          slideTo(parseInt(wkBtn.getAttribute("data-wkshift"), 10), function(){ renderWeekCards(); markSelected(); showDetail(key(selected)); syncTitle(); });
           return;
         }
         var evEl = e.target.closest("[data-ev]");
@@ -1974,7 +2008,7 @@
         var t = e.target.closest("[data-date]");
         if (!t) return;
         selected = parseKey(t.getAttribute("data-date")); detailArmed = true;
-        markSelected(); renderWeek(); renderWeekCards(); renderDay(); showDetail(key(selected)); syncTitle();
+        markSelected(); renderWeekCards(); renderDay(); showDetail(key(selected)); syncTitle();
       });
 
       /* P0-4: make date cells operable with Enter / Space (keyboard & screen readers) */
@@ -1984,7 +2018,7 @@
         if (!t) return;
         e.preventDefault();
         selected = parseKey(t.getAttribute("data-date")); detailArmed = true;
-        markSelected(); renderWeek(); renderWeekCards(); renderDay(); showDetail(key(selected)); syncTitle();
+        markSelected(); renderWeekCards(); renderDay(); showDetail(key(selected)); syncTitle();
       });
 
       function openAddFor(k){
@@ -1996,7 +2030,7 @@
       function goToDayView(k){
         if (k){ selected = parseKey(k); stdCursor = new Date(selected.getFullYear(), selected.getMonth(), 1); }
         if (currentView === "day"){ markSelected(); showDetail(key(selected)); syncTitle(); return; }
-        renderWeek(); renderWeekCards(); renderDay();
+        renderWeekCards(); renderDay();
         setView("day", true);
         markSelected(); showDetail(key(selected)); syncTitle();
       }
@@ -2193,11 +2227,11 @@
             renderMonth(); syncTitle();
           } else if (isWeekType(currentView)){
             selected = clampDay(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + 7 * dir));
-            renderWeek(); renderWeekCards(); markSelected(); showDetail(key(selected)); syncTitle();
+            renderWeekCards(); markSelected(); showDetail(key(selected)); syncTitle();
           } else {
             selected = clampDay(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + dir));
             stdCursor = new Date(selected.getFullYear(), selected.getMonth(), 1);
-            renderWeek(); renderWeekCards(); renderDay(); markSelected(); showDetail(key(selected)); syncTitle();
+            renderWeekCards(); renderDay(); markSelected(); showDetail(key(selected)); syncTitle();
           }
         });
       }
@@ -2205,14 +2239,21 @@
       function requestDeleteEvent(uid){
         var ev = findEvent(uid); if (!ev) return;
         pendingDeleteUid = uid;
+        document.getElementById("delSeriesBtn").hidden = !(ev.local && ev.seriesId); /* P6: 系列一括削除はローカルの繰り返しのみ */
         var d = parseKey(ev.startKey);
         document.getElementById("delMsg").textContent = "「" + ev.title + "」（" + (d.getMonth()+1) + "月" + d.getDate() + "日）を削除しますか？"
           + (ev.local ? "この端末の表示から削除されます。" : "Googleカレンダーからも削除されます。");
         openPop("delPop");
       }
-      function performDeleteEvent(uid){
+      function performDeleteEvent(uid, all){
         var ev = findEvent(uid); if (!ev) return;
         var label = "「" + ev.title + "」を削除しました", undo = function(){ restoreEvent(ev); };
+        if (all && ev.local && ev.seriesId){
+          events = events.filter(function(x){ return x.seriesId !== ev.seriesId; }); /* P6: 系列ごと削除 */
+          saveLocal(); saveCache(); refreshAfter();
+          setSync("on", "繰り返し予定をすべて削除しました");
+          return;
+        }
         if (ev.local){ dropEvent(uid); showUndo(label, undo); return; }
         if (!accessToken){ setSync("err", "削除するには再接続してください"); return; }
         dropEvent(uid); showUndo(label, undo);
@@ -2417,6 +2458,11 @@
         var uid = pendingDeleteUid; pendingDeleteUid = null;
         closePops(); performDeleteEvent(uid);
       });
+      document.getElementById("delSeriesBtn").addEventListener("click", function(){
+        if (!pendingDeleteUid) return;
+        var u = pendingDeleteUid; pendingDeleteUid = null;
+        closePops(); performDeleteEvent(u, true);
+      });
       document.getElementById("dropMoveBtn").addEventListener("click", function(){
         if (!pendingDrop) return;
         var p = pendingDrop; pendingDrop = null;
@@ -2515,12 +2561,11 @@
         }
       }
       function refreshSettingsUI(){
-        document.getElementById("showHolidaysChk").checked = settings.showHolidays;
-        document.getElementById("showRokuyoChk").checked = settings.showRokuyo;
         document.getElementById("ccFrame").value = settings.customTheme.frame;
         document.getElementById("ccPaper").value = settings.customTheme.paper;
         document.getElementById("ccInk").value = settings.customTheme.ink;
         document.getElementById("ccToday").value = settings.customTheme.today;
+        updateCcWarn();
         var list = document.getElementById("viewToggleList");
         list.innerHTML = "";
         VIEW_DEFS.forEach(function(d){
@@ -2536,19 +2581,11 @@
         });
         applyAppearance();
       }
-      document.getElementById("showHolidaysChk").addEventListener("change", function(e){
-        settings.showHolidays = e.target.checked; saveSettings();
-        renderAll(); observeLabels(); markSelected(); showDetail(key(selected));
-      });
-      document.getElementById("showRokuyoChk").addEventListener("change", function(e){
-        settings.showRokuyo = e.target.checked; saveSettings();
-        renderAll(); observeLabels(); markSelected(); showDetail(key(selected));
-      });
       document.getElementById("viewToggleList").addEventListener("change", function(e){
         var cb = e.target.closest("[data-view-toggle]"); if (!cb) return;
         var id = cb.getAttribute("data-view-toggle");
         var next = settings.enabledViews.slice();
-        if (cb.checked){ if (next.indexOf(id) < 0){ if (next.length >= 5){ cb.checked = false; return; } next.push(id); } }
+        if (cb.checked){ if (next.indexOf(id) < 0) next.push(id); } /* P6: 上限なし */
         else {
           if (next.length <= 1){ cb.checked = true; return; }
           next = next.filter(function(x){ return x !== id; });
@@ -2579,9 +2616,13 @@
         document.getElementById("evEnd").value = "11:00";
         document.getElementById("evDelBtn").hidden = true;
         alertInit = "default"; fillAlertOptions("default");
+        document.getElementById("evRepeat").value = "none";
+        document.getElementById("evRepeatUntil").value = "";
+        document.getElementById("evRepeatUntilBox").hidden = true;
+        document.getElementById("evRepeatNote").hidden = true;
         updateSaveLabel();
         document.getElementById("evTitle").disabled = false;
-        ["evCal","evDate","evEndDate","evAllDay","evLoc","evDesc","evAlert"].forEach(function(id){ document.getElementById(id).disabled = false; });
+        ["evCal","evDate","evEndDate","evAllDay","evLoc","evDesc","evAlert","evRepeat","evRepeatUntil"].forEach(function(id){ document.getElementById(id).disabled = false; });
         fillTitleList(); renderCalPick();
         document.getElementById("evSaveBtn").style.display = ""; updateSaveLabel();
         fillFormDefaults(dateKey);
@@ -2602,9 +2643,18 @@
         document.getElementById("evEnd").value = e.endTime || "11:00";
         document.getElementById("evDelBtn").hidden = !e.writable;
         var dis = !e.writable;
-        ["evTitle","evCal","evDate","evEndDate","evTime","evEnd","evAllDay","evLoc","evDesc","evAlert"].forEach(function(id){
+        ["evTitle","evCal","evDate","evEndDate","evTime","evEnd","evAllDay","evLoc","evDesc","evAlert","evRepeat","evRepeatUntil"].forEach(function(id){
           document.getElementById(id).disabled = dis;
         });
+        var repSel = document.getElementById("evRepeat"), repUntilEl = document.getElementById("evRepeatUntil"), repNote = document.getElementById("evRepeatNote");
+        var locked = (e.local && e.seriesId) || (!e.local && e.recLabel);
+        var fmap = { "毎日":"daily", "毎週":"weekly", "毎月":"monthly", "毎年":"yearly" };
+        repSel.value = (!e.local && e.recLabel) ? (fmap[e.recLabel.slice(0,2)] || "none") : "none";
+        repUntilEl.value = ""; document.getElementById("evRepeatUntilBox").hidden = true;
+        repSel.disabled = dis || locked; repUntilEl.disabled = dis || locked;
+        repNote.hidden = !locked;
+        if (!e.local && e.recLabel) repNote.textContent = "Googleの繰り返し予定です。保存するとこの回だけが更新されます（繰り返し設定の変更はGoogleカレンダー側で行ってください）。";
+        else if (e.local && e.seriesId) repNote.textContent = "繰り返しの1回です。この回だけが更新されます。";
         document.getElementById("evSaveBtn").style.display = dis ? "none" : "";
         updateSaveLabel();
         fillFormDefaults(e.startKey);
@@ -2630,6 +2680,7 @@
           + '<div class="ttl"><i style="background:'+e.color+'"></i><span>'+esc(e.title)+'</span></div>'
           + '<div class="row"><span class="k">日時</span><span class="v">'+esc(dateTxt)+(e.allDay ? " ・ 終日" : " ・ "+esc(e.timeLabel))+'</span></div>'
           + '<div class="row"><span class="k">カレンダー</span><span class="v">'+esc(calName)+'</span></div>'
+          + (e.recLabel ? '<div class="row"><span class="k">繰り返し</span><span class="v">'+esc(e.recLabel)+'</span></div>' : '')
           + (e.location ? '<div class="row"><span class="k">場所</span><span class="v">'+esc(e.location)+'</span></div>' : '')
           + (e.description ? '<div class="row"><span class="k">メモ</span><span class="v memo">'+esc(e.description)+'</span></div>' : '')
           + '</div>';
@@ -2674,13 +2725,11 @@
       renderConnectCard();
       renderCalOptions();
       document.getElementById("evCal").addEventListener("change", function(){ updateSaveLabel(); renderCalPick(); });
+      document.getElementById("evRepeat").addEventListener("change", function(){
+        document.getElementById("evRepeatUntilBox").hidden = document.getElementById("evRepeat").value === "none";
+      });
       renderSetCalList();
-      applyDetailH(settings.detailH || 190);
-      var grip = document.getElementById("detailGrip"), gripDrag = null;
-      grip.addEventListener("pointerdown", function(e){ gripDrag = { y: e.clientY, h: curDetailH }; try { grip.setPointerCapture(e.pointerId); } catch(x){} e.preventDefault(); });
-      grip.addEventListener("pointermove", function(e){ if (gripDrag) applyDetailH(gripDrag.h + (gripDrag.y - e.clientY)); });
-      function endGrip(){ if (!gripDrag) return; gripDrag = null; settings.detailH = curDetailH; saveSettings(); lastDetailSig = ""; showDetail(key(selected)); }
-      grip.addEventListener("pointerup", endGrip); grip.addEventListener("pointercancel", endGrip);
+      document.documentElement.style.setProperty("--detail-h", "236px");
       document.addEventListener("gesturestart", function(e){ e.preventDefault(); });
       document.addEventListener("gesturechange", function(e){ e.preventDefault(); });
       var sp = document.getElementById("searchPanel"), spIn = document.getElementById("spInput"), spRes = document.getElementById("spResults");
