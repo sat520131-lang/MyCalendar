@@ -2256,7 +2256,7 @@
         function col(list){ return list.map(function(d){ return wkCardHTML(d, 2, 1); }).join(""); }
         var right = col(days.slice(3, 5)) + '<div class="wk-pair">' + col(days.slice(5)) + '</div>';
         document.getElementById("view-weekA").innerHTML = wkNavHTML(s0) + '<div class="wk-wrap"><div class="wk-col">' + col(days.slice(0, 3)) + '</div><div class="wk-col">' + right + '</div></div>';
-        requestAnimationFrame(fitWeekLayout);
+        scheduleWeekLayoutFit();
       }
       /* make room for two events on each weekend card by lowering the list boundary */
       var weekDetailCap = null;
@@ -2286,6 +2286,18 @@
             items[i].style.display = "none"; hid++; more.textContent = "他 " + hid + " 件";
             if (box.scrollHeight <= box.clientHeight + 1) break;
           }
+        });
+      }
+      /* 起動直後はiOSの表示領域・フォント・詳細欄の高さが確定する前に
+         カードの高さ計算が走ることがあるため、レイアウト確定後に再計算する */
+      var weekFitRaf = 0;
+      function scheduleWeekLayoutFit(){
+        if (currentView !== "weekA" || weekFitRaf) return;
+        weekFitRaf = requestAnimationFrame(function(){
+          weekFitRaf = requestAnimationFrame(function(){
+            weekFitRaf = 0;
+            if (currentView === "weekA") fitWeekLayout();
+          });
         });
       }
       var HH = 44;
@@ -2712,7 +2724,7 @@
         stage.scrollTop = 0;
         if (id === "vgrid" || id === "vlist") scrollToToday(false);
         syncTitle(); showDetail(key(selected));
-        requestAnimationFrame(function(){ scrollTimeView(id); fitWeekLayout(); });
+        requestAnimationFrame(function(){ scrollTimeView(id); scheduleWeekLayoutFit(); });
       }
       document.getElementById("toolbar").addEventListener("click", function(e){
         var b = e.target.closest("[data-view]"); if (!b) return;
@@ -3384,10 +3396,18 @@
       markSelected();
       showDetail(key(TODAY));
       syncTitle();
+      scheduleWeekLayoutFit();
       }
       /* keep the chip honest when the token runs out while the app stays open */
       setInterval(function(){ if (typeof setSync === "function") setSync(lastSyncState, ""); }, 60000);
-      document.addEventListener("visibilitychange", function(){ if (!document.hidden) setSync(lastSyncState, ""); });
+      document.addEventListener("visibilitychange", function(){
+        if (!document.hidden){ setSync(lastSyncState, ""); scheduleWeekLayoutFit(); }
+      });
+      window.addEventListener("load", scheduleWeekLayoutFit);
+      window.addEventListener("resize", scheduleWeekLayoutFit);
+      window.addEventListener("orientationchange", function(){ setTimeout(scheduleWeekLayoutFit, 180); });
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleWeekLayoutFit);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleWeekLayoutFit);
       /* ===== keep the portrait layout when the phone is held sideways (iOS cannot lock web apps) ===== */
       function updateLock(){
         var o = typeof window.orientation === "number" ? window.orientation : 0, h = document.documentElement;
