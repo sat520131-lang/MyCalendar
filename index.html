@@ -2573,6 +2573,8 @@
             selected = clampDay(new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + dir));
             stdCursor = new Date(selected.getFullYear(), selected.getMonth(), 1);
             renderWeek(); renderWeekCards(); renderDay(); markSelected(); showDetail(key(selected)); syncTitle();
+            /* 日付を横スワイプした後も、日ビューの表示位置を9時に戻す */
+            requestAnimationFrame(function(){ scrollDay(); });
           }
         });
       }
