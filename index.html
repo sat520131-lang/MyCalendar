@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#c0453e" />
-    <script>try{var __b=JSON.parse(localStorage.getItem("mycal.boot")||"null");if(__b){document.documentElement.setAttribute("style",__b.s||"");var __m=document.querySelector('meta[name="theme-color"]');if(__m&&__b.t)__m.setAttribute("content",__b.t);}}catch(e){}</script>
+    <meta name="theme-color" content="#ff420e" />
+    <script>try{var __b=JSON.parse(localStorage.getItem("mycal.boot")||"null");if(__b){document.documentElement.setAttribute("style",__b.s||"");var __m=document.querySelector('meta[name="theme-color"]');var __th=(__b.s||"").match(/--theme:\s*(#[0-9a-fA-F]{3,8})/);if(__m&&(__th||__b.t))__m.setAttribute("content",__th?__th[1]:__b.t);}}catch(e){}</script>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; base-uri 'self'; form-action 'none'" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -29,14 +29,14 @@
         min-height:12px;
         z-index:2147483647;
         pointer-events:none;
-        background-color:var(--theme-deep, #c0453e); /* アクティブなテーマの背景色に追従（ステータスバー領域に反映される） */
+        background-color:var(--theme, #ff420e); /* フレーム上端の色に合わせてステータスバー領域だけ暗くならないようにする */
         -webkit-background-clip:text;
         background-clip:text;
       }
 
       :root{
-        --theme:#d9534f;
-        --theme-deep:#c0453e;
+        --theme:#ff420e;
+        --theme-deep:#c93308;
         --accent-text:#c0453e;
         --sheet:#ffffff;
         --sheet-2:#f7f5f1;
@@ -54,9 +54,9 @@
       }
       *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
       html,body{ height:100%; overflow:hidden; overscroll-behavior:none; }
-      html{ background:var(--theme-deep); }
+      html{ background:var(--theme); }
       body{
-        margin:0; background:var(--theme-deep);
+        margin:0; background:var(--theme);
         font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
         color:var(--ink);
         display:flex; justify-content:center;
@@ -1059,13 +1059,13 @@
           root.setProperty("--pop-ink", mink); root.setProperty("--pop-ink-2", mixColor(mink, mc, 0.40)); root.setProperty("--pop-ink-3", mixColor(mink, mc, 0.62));
           root.setProperty("--pop-line", mixColor(mc, mink, 0.16)); root.setProperty("--pop-line-soft", mixColor(mc, mink, 0.08));
           var cmi = document.getElementById("ccModal"); if (cmi) cmi.value = c.modal || c.paper;
-          setThemeColor(deep);
+          setThemeColor(c.frame);
           updateCustomWarn();
         } else {
           root.setProperty("--theme", preset.theme);
           root.setProperty("--theme-deep", preset.deep);
           root.setProperty("--backdrop", preset.backdrop);
-          setThemeColor(preset.deep);
+          setThemeColor(preset.theme);
           var rk0 = resolveRefill(settings.refill), r = REFILLS[rk0] || REFILLS.white;
           root.setProperty("--sheet", r.sheet); root.setProperty("--sheet-2", r.sheet2);
           root.setProperty("--ink", r.ink); root.setProperty("--ink-2", r.ink2); root.setProperty("--ink-3", r.ink3);
@@ -1989,7 +1989,7 @@
           wrap.appendChild(box);
         });
       }
-      var lastTheme = "#c0453e";
+      var lastTheme = "#ff420e";
       function setThemeColor(v){ lastTheme = v; var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", v); }
       function applyFx(){}; /* P1-9: 試験用のぼけ診断（viewport改変含む）は削除 */
       var colorOpenId = null;
@@ -2758,7 +2758,7 @@
         scrim.classList.remove("show");
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-06 r16";
+      var APP_VERSION = "2026-12-11 r17";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
