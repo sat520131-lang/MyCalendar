@@ -945,14 +945,14 @@
 
       var PALETTE = ["#ef5350","#ec407a","#ab47bc","#7e57c2","#5c6bc0","#42a5f5","#26a69a","#66bb6a","#9ccc65","#ffa726","#ff7043","#8d6e63","#78909c","#26c6da"];
       var THEME_PRESETS = [
-        { id:"red",      name:"ポピー",         theme:"#ff420e", deep:"#c93308", backdrop:"#f3e2d8" },
-        { id:"midnight", name:"ミッドナイト",   theme:"#002c54", deep:"#0e1b2e", backdrop:"#1c2733" },
-        { id:"citrus",   name:"柑橘",           theme:"#fa812f", deep:"#de6212", backdrop:"#f7ebdd" },
-        { id:"fresh",    name:"フレッシュ",     theme:"#68a225", deep:"#44700f", backdrop:"#e6eedd" },
-        { id:"turquoise", name:"ターコイズ",    theme:"#35b598", deep:"#23806a", backdrop:"#e0f0ea" },
-        { id:"greece",   name:"ギリシャ",       theme:"#2988bc", deep:"#2f496e", backdrop:"#e8e4dc" },
-        { id:"lapis",    name:"ラピス",         theme:"#556dac", deep:"#3a4a7d", backdrop:"#e4e6ee" },
-        { id:"urban",    name:"アーバン",       theme:"#7ba4a8", deep:"#232122", backdrop:"#dddede" }
+        { id:"red",      name:"ポピー",         theme:"#ff420e", deep:"#c93308", backdrop:"#f3e2d8", today:"#4e942f" },
+        { id:"midnight", name:"ミッドナイト",   theme:"#002c54", deep:"#0e1b2e", backdrop:"#1c2733", today:"#b8640f" },
+        { id:"citrus",   name:"柑橘",           theme:"#fa812f", deep:"#de6212", backdrop:"#f7ebdd", today:"#fa4032" },
+        { id:"fresh",    name:"フレッシュ",     theme:"#68a225", deep:"#44700f", backdrop:"#e6eedd", today:"#265c00" },
+        { id:"turquoise", name:"ターコイズ",    theme:"#35b598", deep:"#23806a", backdrop:"#e0f0ea", today:"#d94f78" },
+        { id:"greece",   name:"ギリシャ",       theme:"#2988bc", deep:"#2f496e", backdrop:"#e8e4dc", today:"#d9552c" },
+        { id:"lapis",    name:"ラピス",         theme:"#556dac", deep:"#3a4a7d", backdrop:"#e4e6ee", today:"#c95f36" },
+        { id:"urban",    name:"アーバン",       theme:"#7ba4a8", deep:"#232122", backdrop:"#dddede", today:"#68852f" }
       ];
       function relLum(hex){
         var c = hexRgb(hex).map(function(v){ v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
@@ -1073,7 +1073,7 @@
           curPaper = r.sheet; inkCache = {};
           root.setProperty("--pop-sheet", r.sheet); root.setProperty("--pop-sheet-2", r.sheet2); root.setProperty("--pop-ink", r.ink); root.setProperty("--pop-ink-2", r.ink2);
           root.setProperty("--pop-ink-3", r.ink3); root.setProperty("--pop-line", r.line); root.setProperty("--pop-line-soft", r.soft);
-          root.setProperty("--sun", r.sun); root.setProperty("--sat", r.sat); root.setProperty("--today", r.today);
+          root.setProperty("--sun", r.sun); root.setProperty("--sat", r.sat); root.setProperty("--today", preset.today || r.today);
           root.setProperty("--accent-text", rk0 === "dark" ? mixColor(preset.theme, "#ffffff", 0.5) : preset.deep);
         }
         var vmEl = document.getElementById("view-month"); if (vmEl && vmEl.innerHTML && typeof renderAll === "function") renderAll();
@@ -2305,7 +2305,7 @@
         var k = key(selected), evs = evsOn(k), hol = holOf(k);
         var h = '<div class="dy-sticky"><div class="day-hero"><div class="big">'+selected.getDate()+'</div>'
           + '<div class="dow '+dowClass(selected)+'">'+selected.getFullYear()+'年'+(selected.getMonth()+1)+'月 '+DOW[selected.getDay()]+'曜日'
-          + (hol ? ' ・ <span style="color:var(--sun)">'+hol+'</span>' : '') + (k===key(TODAY) ? ' ・ <span style="color:var(--sun);font-weight:700">今日</span>' : '') + '</div></div><div class="timeline">';
+          + (hol ? ' ・ <span style="color:var(--sun)">'+hol+'</span>' : '') + (k===key(TODAY) ? ' ・ <span style="color:var(--today);font-weight:700">今日</span>' : '') + '</div></div><div class="timeline">';
         var tm = [];
         evs.forEach(function(e){
           if (!e.allDay){ tm.push(e); return; }
@@ -2758,7 +2758,7 @@
         scrim.classList.remove("show");
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-11 r17";
+      var APP_VERSION = "2026-12-11 r18";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -2816,7 +2816,7 @@
       THEME_PRESETS.forEach(function(p){
         var b = document.createElement("button");
         b.className = "preset"; b.setAttribute("data-preset", p.id);
-        b.innerHTML = '<span class="chip" style="background:linear-gradient(150deg,' + p.theme + "," + p.deep + ')"></span>' + p.name;
+        b.innerHTML = '<span class="chip" style="background:radial-gradient(circle at 86% 50%,' + (p.today || p.theme) + ' 0 4px,transparent 5px),linear-gradient(150deg,' + p.theme + "," + p.deep + ')"></span>' + p.name;
         b.addEventListener("click", function(){
           settings.themePreset = p.id;
           saveSettings(); applyAppearance();
