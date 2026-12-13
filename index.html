@@ -567,8 +567,8 @@
       #defCalSel{ width:auto; max-width:100%; margin:0; }
       .tag-plus{ border-style:dashed; }
       .tag-new{ display:inline-flex; gap:4px; align-items:center; }
-      .tag-new input{ width:120px; min-height:30px; padding:2px 8px; border:1px solid var(--line); border-radius:15px; background:var(--sheet); color:var(--ink); }
-      .tag-new button{ min-height:30px; border:0; border-radius:15px; padding:0 10px; background:var(--theme); color:#fff; font-size:13px; }
+      .tag-new input{ flex:1 1 auto; min-width:0; width:120px; min-height:30px; padding:2px 8px; border:1px solid var(--line); border-radius:15px; background:var(--sheet); color:var(--ink); }
+      .tag-new button{ flex:none; white-space:nowrap; min-height:30px; border:0; border-radius:15px; padding:0 10px; background:var(--theme); color:#fff; font-size:13px; }
       /* ---- round 15 ---- */
       header{ padding:6px 8px 3px; }
       .dt-actions{ display:flex; gap:8px; }
@@ -2831,7 +2831,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-14 r32";
+      var APP_VERSION = "2026-12-14 r33";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
