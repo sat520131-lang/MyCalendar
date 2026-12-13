@@ -528,7 +528,7 @@
       .searchpanel .tag-bar{ position:static; background:transparent; }
       .tag-add{ display:flex; gap:8px; margin:6px 0 2px; }
       .tag-add input{ flex:1; min-width:0; }
-      .tag-add .mini{ flex:none; border:1px solid var(--line); border-radius:10px; background:var(--sheet-2); color:var(--ink); font-size:13px; min-height:34px; padding:0 14px; }
+      .tag-add .mini{ flex:none; white-space:nowrap; border:1px solid var(--line); border-radius:10px; background:var(--sheet-2); color:var(--ink); font-size:13px; min-height:34px; padding:0 14px; }
       /* ---- round 12 ---- */
       .wk-col{ display:grid; grid-template-rows:repeat(3, minmax(0,1fr)); gap:6px; }
       .wk-col > *{ min-height:0; }
@@ -583,6 +583,8 @@
       .ev2{ display:flex; flex-direction:column; gap:8px; }
       .ev2 .ev-title{ font-size:19px !important; font-weight:700; border:0; border-bottom:2px solid var(--line); border-radius:0; background:transparent; padding:6px 2px; min-height:40px; margin:0; }
       .ev2 .ev-title:focus{ outline:none; border-bottom-color:var(--theme); }
+      #evPop .pop-title{ line-height:36px; } /* 閉じるボタン(32px+余白)と同じ高さにして、フォームが横幅を削られないようにする */
+      #evPop .ev-form{ clear:both; }
       .ev-top{ display:flex; align-items:center; gap:10px; }
       .ev-top .cal-pick{ flex:1; min-width:0; }
       .switch{ display:flex; align-items:center; gap:6px; font-size:13px; color:var(--ink-2); flex:none; margin:0; position:relative; }
@@ -1562,8 +1564,8 @@
         if (JSON.stringify(tg) !== tagInit) body.extendedProperties = { "private": { tags: tg.length ? JSON.stringify(tg) : null } };
         return body;
       }
-      var ALERT_T = [["default","カレンダーの標準"],["none","なし"],["0","開始時刻"],["5","5分前"],["10","10分前"],["15","15分前"],["30","30分前"],["60","1時間前"],["120","2時間前"],["1440","1日前"],["10080","1週間前"]];
-      var ALERT_A = [["default","カレンダーの標準"],["none","なし"],["0","当日 0:00"],["360","前日 18:00"],["900","前日 9:00"],["2340","2日前 9:00"],["9540","1週間前 9:00"]];
+      var ALERT_T = [["default","標準"],["none","なし"],["0","開始時刻"],["5","5分前"],["10","10分前"],["15","15分前"],["30","30分前"],["60","1時間前"],["120","2時間前"],["1440","1日前"],["10080","1週間前"]];
+      var ALERT_A = [["default","標準"],["none","なし"],["0","当日 0:00"],["360","前日 18:00"],["900","前日 9:00"],["2340","2日前 9:00"],["9540","1週間前 9:00"]];
       var alertInit = "default";
       function alertLabel(v){ var m = +v; return m % 1440 === 0 ? (m / 1440) + "日前" : m % 60 === 0 ? (m / 60) + "時間前" : m + "分前"; }
       function remToVal(r){ return (!r || r.d) ? "default" : (r.o.length ? String(r.o[0]) : "none"); }
@@ -2829,7 +2831,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-14 r30";
+      var APP_VERSION = "2026-12-14 r32";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
