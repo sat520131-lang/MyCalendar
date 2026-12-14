@@ -396,6 +396,9 @@
       .pal-sw.custom{ background:conic-gradient(#ef5350,#ffa726,#9ccc65,#26c6da,#5c6bc0,#ab47bc,#ef5350); overflow:hidden; }
       .pal-sw.custom input{ position:absolute; inset:0; width:100%; height:100%; min-height:0; opacity:0; border:0; padding:0; margin:0; cursor:pointer; }
       .pal-note{ font-size:11px; color:var(--ink-2); margin-top:6px; }
+      .bk-row{ display:flex; gap:8px; margin:8px 0; }
+      .bk-row[hidden]{ display:none; }
+      .bk-row button{ flex:1; min-height:40px; border:1px solid var(--line); border-radius:12px; background:var(--sheet-2); color:var(--ink); font-size:14px; cursor:pointer; }
       .pal-warn{ font-size:11.5px; line-height:1.5; font-weight:600; color:var(--ink); margin-top:8px; padding:4px 8px; border-left:3px solid #e0a000; background:var(--sheet-2); border-radius:0 6px 6px 0; }
       .home-note{ font-size:12.5px; line-height:1.7; color:var(--ink); margin-top:6px; }
 
@@ -735,6 +738,12 @@
         <div style="margin:4px 0 8px"><select id="defCalSel" aria-label="デフォルトのカレンダー"></select></div>
         <h4>ツールバーに表示するビュー</h4>
         <div id="viewToggleList"></div>
+        <h4>バックアップ</h4>
+        <div class="pal-note" style="margin-top:0">設定・タグ・カレンダーの色・「この端末のみ」の予定を、ファイルに書き出せます。機種変更や、データが消えたときの復元に使えます。</div>
+        <div class="bk-row"><button type="button" id="bkExport">書き出す</button><button type="button" id="bkImport">読み込む</button></div>
+        <input type="file" id="bkFile" accept="application/json,.json" hidden />
+        <div class="g-msg" id="bkMsg" role="status" aria-live="polite"></div>
+        <div class="bk-row" id="bkGoRow" hidden><button type="button" id="bkGo">この内容で読み込む</button></div>
       </div>
 
       <div class="tabpane" id="tabCal" hidden>
@@ -1232,8 +1241,8 @@
       /* ================= sync status UI ================= */
       var syncDot = document.getElementById("syncDot");
       var syncText = document.getElementById("syncText");
-      var lastSyncMsg = "", lastSyncState = "", tokenAt = 0;
-      function tokenExpired(){ return !!accessToken && tokenAt > 0 && Date.now() - tokenAt > 55 * 60 * 1000; }
+      var lastSyncMsg = "", lastSyncState = "", tokenAt = 0, tokenLife = 3600000;
+      function tokenExpired(){ return !!accessToken && tokenAt > 0 && Date.now() - tokenAt > tokenLife - 5 * 60 * 1000; }
       function setSync(state, text){
         lastSyncState = state;
         if (text) lastSyncMsg = text;
@@ -1266,7 +1275,7 @@
           if (res.status === 401){
             accessToken = null;
             setSync("err", "認証の有効期限が切れました。再接続してください");
-            renderConnectCard();
+            renderConnectCard(); armGestureReconnect();
             throw new Error("auth");
           }
           if (!res.ok){
@@ -1284,19 +1293,22 @@
           client_id: clientId,
           scope: "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly",
           callback: function(resp){
+            var wasSilent = silentTry; silentTry = false;
             if (resp.error){
+              if (wasSilent){ silentFailAt = Date.now(); setSync("err", "再接続が必要です"); return; }
               gError("接続がキャンセルされたか、エラーになりました: " + resp.error); openSettings("cal");
               setSync("err", "接続できませんでした");
               return;
             }
-            accessToken = resp.access_token; tokenAt = Date.now(); settings.consented = true; saveSettings();
+            accessToken = resp.access_token; tokenAt = Date.now(); tokenLife = (+resp.expires_in || 3600) * 1000; settings.consented = true; saveSettings();
             document.getElementById("gMsg").textContent = "";
             document.getElementById("gStatus").textContent = "接続しました。予定を読み込んでいます…";
-            syncAll();
+            flushPending(); syncAll();
             if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ closePops(); openPop(rp); updateEvChip(); updateSaveLabel(); }, 400); }
             if (reopenUid){ var ru = reopenUid; reopenUid = null; setTimeout(function(){ closePops(); openDetail(ru); }, 700); }
           },
           error_callback: function(err){
+            if (silentTry){ silentTry = false; silentFailAt = Date.now(); setSync("err", "再接続が必要です"); return; }
             gError("ポップアップが開けませんでした。ブラウザのポップアップ許可を確認してください。（" + (err && err.type ? err.type : "error") + "）"); openSettings("cal");
             setSync("err", "接続できませんでした");
           }
@@ -1318,6 +1330,22 @@
         catch(e){ gError(e.message); return; }
         document.getElementById("gMsg").textContent = "";
         tokenClient.requestAccessToken({ prompt: settings.consented ? "" : "consent", hint: settings.hint || undefined });
+      }
+      /* 期限切れのあと、最初のタップで静かに再接続する（許可済みで、Googleにログイン中ならすぐ閉じる） */
+      var silentTry = false, silentFailAt = 0, gestureArmed = false;
+      function canSilent(){ return !!clientId && !!settings.consented && !(accessToken && !tokenExpired()); }
+      function armGestureReconnect(){
+        if (gestureArmed || !canSilent() || Date.now() - silentFailAt < 5 * 60 * 1000) return;
+        gestureArmed = true;
+        var h = function(e){
+          document.removeEventListener("click", h, true); gestureArmed = false;
+          if (e.target && e.target.closest && e.target.closest("#settingsPop, #reconnPop")){ setTimeout(armGestureReconnect, 0); return; }
+          if (!canSilent() || silentTry || !navigator.onLine) return;
+          try { ensureTokenClient(); } catch(err){ return; }
+          silentTry = true;
+          try { tokenClient.requestAccessToken({ prompt: "", hint: settings.hint || undefined }); } catch(err){ silentTry = false; }
+        };
+        document.addEventListener("click", h, true);
       }
       function gError(msg){
         document.getElementById("gMsg").textContent = msg;
@@ -1355,16 +1383,19 @@
         try { showUndo("端末への保存に失敗しました。空き容量を確認してください", null); document.getElementById("toastUndo").hidden = true; } catch(e){}
       }
       function kvSet(k, v){
-        kvOpen().then(function(d){
-          var fb = function(){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ warnSaveFail(); } };
-          if (!d) return fb();
-          try {
-            var t = d.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k);
-            t.oncomplete = function(){ try { localStorage.removeItem(k); } catch(e){} };
-            t.onerror = fb; t.onabort = fb;
-          } catch(e){ fb(); }
+        return kvOpen().then(function(d){
+          return new Promise(function(done){
+            var fb = function(){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ warnSaveFail(); } done(); };
+            if (!d) return fb();
+            try {
+              var tx = d.transaction("kv", "readwrite"); tx.objectStore("kv").put(v, k);
+              tx.oncomplete = function(){ try { localStorage.removeItem(k); } catch(e){} done(); };
+              tx.onerror = fb; tx.onabort = fb;
+            } catch(e){ fb(); }
+          });
         });
       }
+      function showNote(msg){ try { showUndo(msg, null); var u = document.getElementById("toastUndo"); if (u) u.hidden = true; } catch(e){} }
       function lsGet(k){ try { return JSON.parse(localStorage.getItem(k) || "null"); } catch(e){ return null; } }
       function kvLoad(){
         return Promise.all([kvGet(CACHE_KEY), kvGet(LOCAL_KEY)]).then(function(r){ PRE.cache = r[0]; PRE.local = r[1]; });
@@ -1378,7 +1409,7 @@
           renderAll(); markSelected(); showDetail(key(selected)); syncTitle();
         });
       });
-      function fg(c){ return luminance(c) > 0.62 ? "#222" : "#fff"; }
+      function fg(c){ return contrastRatio("#ffffff", c) >= contrastRatio("#111111", c) ? "#fff" : "#111"; }
       var curPaper = "#ffffff", inkCache = {};
       function textOn(color, paper){
         var k = color + "|" + paper; if (inkCache[k]) return inkCache[k];
@@ -1687,10 +1718,15 @@
           if (cur && !cur.local){ msg.textContent = "Googleの予定は端末内に移せません。"; return; }
           saveLocalFromForm(title, date); if (snap && snap.local) showUndo("予定を更新しました", function(){ restoreLocalEdit(snap); }); return;
         }
-        if (!accessToken){ msg.textContent = "Googleに接続していません。「再接続」してから保存してください（保存先を「この端末のみ」にすると端末内に保存できます）。"; return; }
         if (!calId){ msg.textContent = "保存先のカレンダーがありません。"; return; }
+        var isNew = !cur || cur.local;
+        if (!accessToken || (isNew && !navigator.onLine)){
+          if (isNew){ queueOffline(calId, title, date, buildPayload(cur)); return; }
+          msg.textContent = !accessToken ? "Googleに接続していません。「再接続」してから保存してください。" : "オフラインです。電波のあるところで保存してください。"; return;
+        }
         if (cur && cur.rec && !cur.local && editScope !== "one"){ saveRecurring(cur, editScope, document.getElementById("evSaveBtn"), msg); return; }
         var body = buildPayload(cur), btn = document.getElementById("evSaveBtn");
+        if (isNew) body.id = newGoogleId(); /* 再送しても二重登録にならないよう、IDを固定する */
         var enc = encodeURIComponent, base = "/calendars/" + enc(calId) + "/events", H = {"Content-Type":"application/json"};
         var req, js = JSON.stringify(body);
         btn.disabled = true; btn.textContent = "保存中…";
@@ -1715,8 +1751,91 @@
           if (body.recurrence){ events = events.filter(function(x){ return !cur || x.uid !== cur.uid; }); saveCache(); syncAll(); } else { applyItem(item, calId, cur ? cur.uid : null); if (snap && !snap.local && snap.calendarId === calId) showUndo("予定を更新しました", function(){ undoEdit(snap); }); }
         }).catch(function(e){
           btn.disabled = false; updateSaveLabel();
+          if (isNew && e && (e.name === "TypeError" || e.message === "auth")){ queueOffline(calId, title, date, body); return; }
           msg.textContent = "保存できませんでした: " + (e.message === "auth" ? "認証の有効期限が切れました。「再接続」してください" : e.message);
         });
+      }
+      function newGoogleId(){ var s = "m" + Date.now().toString(32); for (var i = 0; i < 8; i++) s += Math.floor(Math.random() * 32).toString(32); return s; }
+      function queueOffline(calId, title, date, body){
+        var cal = calById(calId);
+        if (!body.id) body.id = newGoogleId();
+        saveLocalFromForm(title, date, { calId: calId, calName: cal ? cal.summary : "", id: body.id, body: body, color: cal ? cal.color : "#9aa0a6" });
+        showNote("通信できないため、端末に保存しました。つながったらGoogleカレンダーに自動で保存します。");
+        armGestureReconnect();
+      }
+      var flushing = false;
+      function flushPending(){
+        if (flushing || !accessToken || tokenExpired() || !navigator.onLine) return;
+        var list = events.filter(function(e){ return e.local && e.pend; });
+        if (!list.length) return;
+        flushing = true;
+        var done = 0, stop = "";
+        list.reduce(function(p, e){
+          return p.then(function(){
+            if (stop === "auth" || stop === "net") return;
+            var pd = e.pend;
+            return apiFetch("/calendars/" + encodeURIComponent(pd.calId) + "/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pd.body) })
+              .then(function(item){
+                done++;
+                if (pd.body.recurrence) events = events.filter(function(x){ return x.uid !== e.uid; }); else applyItem(item, pd.calId, e.uid);
+              }, function(err){
+                if (/\(409\)/.test(err.message)){ done++; events = events.filter(function(x){ return x.uid !== e.uid; }); return; } /* 送信済みの再送 */
+                if (err.message === "auth") stop = "auth";
+                else if (err.name === "TypeError") stop = "net";
+                else { stop = stop || "err"; }
+              });
+          });
+        }, Promise.resolve()).then(function(){
+          flushing = false; saveLocal(); renderAll(); showDetail(key(selected));
+          if (done){ showNote(done + "件の保存待ちの予定をGoogleカレンダーに保存しました。"); syncAll(); }
+          else if (stop === "err") showNote("保存待ちの予定を送れませんでした。内容を確認してください。");
+        });
+      }
+      /* ---- バックアップ ---- */
+      var importData = null;
+      function bkSay(m){ document.getElementById("bkMsg").textContent = m; }
+      function downloadBackup(json, name){
+        var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([json], { type: "application/json" })); a.download = name;
+        document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        bkSay("書き出しました。");
+      }
+      function exportBackup(){
+        var s = JSON.parse(JSON.stringify(settings)); delete s.hint; delete s.consented;
+        var data = { app: "mycal", format: 1, version: APP_VERSION, exportedAt: new Date().toISOString(), settings: s,
+          localEvents: events.filter(function(e){ return e.local && e.calendarId === "__local"; }).map(slim) };
+        var json = JSON.stringify(data, null, 1), name = "mycal-backup-" + key(new Date()) + ".json", file = null;
+        try { file = new File([json], name, { type: "application/json" }); } catch(e){}
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })){
+          navigator.share({ files: [file], title: "マイカレンダーのバックアップ" }).then(function(){ bkSay("書き出しました。"); }).catch(function(e){ if (!e || e.name !== "AbortError") downloadBackup(json, name); });
+        } else downloadBackup(json, name);
+      }
+      function cleanLocalEv(o){
+        var D = /^\d{4}-\d{2}-\d{2}$/;
+        if (!o || typeof o.title !== "string" || !D.test(o.startKey) || !D.test(o.endKeyExcl)) return null;
+        var s = function(x, n){ return typeof x === "string" ? x.slice(0, n) : ""; };
+        return { uid: s(o.uid, 80) || ("local\n" + Date.now() + Math.floor(Math.random() * 1e6)), id: s(o.id, 80), calendarId: "__local",
+          title: s(o.title, 300), location: s(o.location, 300), description: s(o.description, 5000), color: safeColor(o.color),
+          allDay: !!o.allDay, startKey: o.startKey, endKeyExcl: o.endKeyExcl, timeLabel: s(o.timeLabel, 30), startTime: s(o.startTime, 5), endTime: s(o.endTime, 5),
+          writable: true, local: true, tags: Array.isArray(o.tags) ? o.tags.filter(function(x){ return typeof x === "string"; }).map(function(x){ return x.slice(0, 20); }).slice(0, 20) : [] };
+      }
+      function readBackup(text){
+        var d; try { d = JSON.parse(text); } catch(e){ bkSay("ファイルを読み込めませんでした（形式が違います）。"); return; }
+        if (!d || d.app !== "mycal" || !d.settings || typeof d.settings !== "object"){ bkSay("マイカレンダーのバックアップではないようです。"); return; }
+        var have = {}; events.forEach(function(e){ if (e.local) have[e.uid] = true; });
+        var add = (Array.isArray(d.localEvents) ? d.localEvents : []).map(cleanLocalEv).filter(function(e){ return e && !have[e.uid]; });
+        importData = { settings: d.settings, add: add };
+        bkSay("設定と、この端末のみの予定 " + add.length + " 件を読み込みます（すでにある予定は重複しません）。現在の設定は置き換わります。");
+        document.getElementById("bkGoRow").hidden = false;
+      }
+      function applyImport(){
+        if (!importData) return;
+        var inc = {};
+        Object.keys(settings).forEach(function(k){ if (k !== "hint" && k !== "consented" && importData.settings[k] !== undefined) inc[k] = importData.settings[k]; });
+        ["tags", "hiddenTags"].forEach(function(k){ if (inc[k] !== undefined) inc[k] = Array.isArray(inc[k]) ? inc[k].filter(function(x){ return typeof x === "string"; }).map(function(x){ return x.slice(0, 20); }) : []; });
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, settings, inc))); } catch(e){ bkSay("設定を保存できませんでした。"); return; }
+        var cur = events.filter(function(e){ return e.local && e.calendarId === "__local"; }).map(slim);
+        document.getElementById("bkGo").disabled = true; bkSay("読み込み中…");
+        kvSet(LOCAL_KEY, cur.concat(importData.add)).then(function(){ location.reload(); });
       }
       var pendingScope = null, editScope = "one", scopeCb = null;
       function askScope(action, ev, cb){
@@ -1865,7 +1984,7 @@
          .catch(function(e){ btn.disabled = false; updateSaveLabel(); msg.textContent = "保存できませんでした: " + (e.message === "auth" ? "認証の有効期限が切れました。「再接続」してください" : e.message); if (/新しい予定は作成されましたが/.test(e.message || "")) syncAll(); });
       }
       /* save the form as an on-device event while Google is not connected */
-      function saveLocalFromForm(title, date){
+      function saveLocalFromForm(title, date, pend){
         var allDay = document.getElementById("evAllDay").checked;
         var t1 = document.getElementById("evTime").value || "10:00";
         var t2 = document.getElementById("evEnd").value || "11:00";
@@ -1879,6 +1998,7 @@
           cur.startTime = allDay ? "" : t1; cur.endTime = allDay ? "" : t2;
           cur.timeLabel = allDay ? "終日" : t1 + "-" + t2;
           cur.startDateObj = d;
+          if (pend){ cur.pend = pend; cur.color = pend.color; } else delete cur.pend;
         } else {
           var localCount = events.filter(function(x){ return x.local; }).length;
           events.push({
@@ -1886,12 +2006,12 @@
             id: "local-" + Date.now(),
             calendarId: "__local",
             title: title, location: loc, description: desc,
-            color: PALETTE[localCount % PALETTE.length],
+            color: pend ? pend.color : PALETTE[localCount % PALETTE.length],
             allDay: allDay, startKey: date, endKeyExcl: key(nx),
             timeLabel: allDay ? "終日" : t1 + "-" + t2,
             startTime: allDay ? "" : t1, endTime: allDay ? "" : t2,
             startDateObj: d,
-            writable: true, local: true, tags: formTags.slice()
+            writable: true, local: true, tags: formTags.slice(), pend: pend || undefined
           });
         }
         saveLocal();
@@ -2875,7 +2995,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-14 r37";
+      var APP_VERSION = "2026-12-14 r38";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3232,7 +3352,7 @@
         document.getElementById("dtDot").style.background = e.color;
         document.getElementById("dtTitle").textContent = e.title || "（無題）";
         document.getElementById("dtWhen").textContent = whenText(e);
-        document.getElementById("dtCal").textContent = e.local ? "この端末のみ" : (cal ? cal.summary : "");
+        document.getElementById("dtCal").textContent = e.local ? (e.pend ? "送信待ち（" + (e.pend.calName || "Googleカレンダー") + "）" : "この端末のみ") : (cal ? cal.summary : "");
         function row(rowId, val, valId){ document.getElementById(rowId).hidden = !val; if (val) document.getElementById(valId).textContent = val; }
         row("dtLocRow", e.location, "dtLoc");
         row("dtDescRow", e.description, "dtDesc");
@@ -3269,7 +3389,7 @@
         editingUid = uid;
         document.getElementById("evPopTitle").textContent = e.writable ? "予定を編集" : "予定の詳細（閲覧のみ）";
         document.getElementById("evTitle").value = e.title === "（無題）" ? "" : e.title;
-        document.getElementById("evCal").value = e.calendarId;
+        document.getElementById("evCal").value = e.pend ? e.pend.calId : e.calendarId;
         document.getElementById("evLoc").value = e.location || "";
         document.getElementById("evDesc").value = e.description || "";
         document.getElementById("evAllDay").checked = e.allDay;
@@ -3302,6 +3422,14 @@
         fillAlertOptions(); updateDurSel();
       });
       document.getElementById("todayFab").addEventListener("click", function(){ goToday(); });
+      document.getElementById("bkExport").addEventListener("click", exportBackup);
+      document.getElementById("bkImport").addEventListener("click", function(){ document.getElementById("bkFile").value = ""; document.getElementById("bkFile").click(); });
+      document.getElementById("bkFile").addEventListener("change", function(){
+        var f = this.files && this.files[0]; if (!f) return;
+        if (f.size > 5 * 1024 * 1024){ bkSay("ファイルが大きすぎます。"); return; }
+        var r = new FileReader(); r.onload = function(){ readBackup(String(r.result)); }; r.readAsText(f);
+      });
+      document.getElementById("bkGo").addEventListener("click", applyImport);
       document.getElementById("addBtn").addEventListener("click", function(){
         openAdd(key(selected));
       });
@@ -3535,6 +3663,7 @@
       markSelected();
       showDetail(key(TODAY));
       syncTitle();
+      armGestureReconnect();
       scheduleWeekLayoutFit();
       setTimeout(function(){ document.documentElement.classList.remove("booting"); }, 700);
       var splashWait = Math.max(0, 1100 - (performance.now() - splashT0));
@@ -3543,8 +3672,9 @@
       /* keep the chip honest when the token runs out while the app stays open */
       setInterval(function(){ if (typeof setSync === "function") setSync(lastSyncState, ""); }, 60000);
       document.addEventListener("visibilitychange", function(){
-        if (!document.hidden){ setSync(lastSyncState, ""); fitWeekCards(); scheduleWeekLayoutFit(); }
+        if (!document.hidden){ setSync(lastSyncState, ""); armGestureReconnect(); flushPending(); fitWeekCards(); scheduleWeekLayoutFit(); }
       });
+      window.addEventListener("online", function(){ flushPending(); armGestureReconnect(); });
       window.addEventListener("load", function(){ fitWeekCards(); scheduleWeekLayoutFit(); });
       window.addEventListener("resize", function(){ fitWeekCards(); scheduleWeekLayoutFit(); });
       window.addEventListener("orientationchange", function(){ setTimeout(scheduleWeekLayoutFit, 180); });
