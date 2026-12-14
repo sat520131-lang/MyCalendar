@@ -396,6 +396,7 @@
       .pal-sw.custom{ background:conic-gradient(#ef5350,#ffa726,#9ccc65,#26c6da,#5c6bc0,#ab47bc,#ef5350); overflow:hidden; }
       .pal-sw.custom input{ position:absolute; inset:0; width:100%; height:100%; min-height:0; opacity:0; border:0; padding:0; margin:0; cursor:pointer; }
       .pal-note{ font-size:11px; color:var(--ink-2); margin-top:6px; }
+      .pal-warn{ font-size:11.5px; line-height:1.5; font-weight:600; color:var(--ink); margin-top:8px; padding:4px 8px; border-left:3px solid #e0a000; background:var(--sheet-2); border-radius:0 6px 6px 0; }
       .home-note{ font-size:12.5px; line-height:1.7; color:var(--ink); margin-top:6px; }
 
       /* deformed view previews in the view picker */
@@ -649,6 +650,7 @@
         box-shadow:0 6px 16px rgba(0,0,0,.22); }
       .fab-stack .hbtn:active{ background:var(--sheet-2); transform:scale(.94); }
       .fab-stack #addBtn{ background:var(--theme); border-color:transparent; }
+      .fab-stack #todayFab{ background:var(--sheet); border:1.5px solid var(--theme); color:var(--theme); font-size:13px; font-weight:700; letter-spacing:0; line-height:1; }
       .fab-stack #addBtn svg{ stroke:#fff; width:24px; height:24px; }
       /* ---- 起動画面：レイアウト確定までのバタつきを隠す ---- */
       #splash{ position:fixed; top:0; left:0; right:0; height:100vh; height:100svh; z-index:2147483646;
@@ -697,6 +699,7 @@
 
       <nav class="toolbar" id="toolbar" aria-label="ビュー切り替え"></nav>
       <div class="fab-stack">
+          <button class="hbtn" id="todayFab" type="button" aria-label="今日に戻る">今日</button>
           <button class="hbtn" id="addBtn" aria-label="予定を追加">
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -2055,6 +2058,12 @@
             ci.addEventListener("change", function(){ addRecentColor(ci.value); setCalColor(cal, ci.value); });
             cu.appendChild(ci); pal.appendChild(cu);
             box.appendChild(pal);
+            var cr = contrastRatio(fg(cal.color), cal.color);
+            if (cr < 4.5){
+              var wn = document.createElement("div"); wn.className = "pal-warn"; wn.setAttribute("role", "status");
+              wn.textContent = "⚠ この色だと、終日予定などの文字が読みにくい可能性があります（コントラスト比 " + cr.toFixed(1) + ":1、目安は4.5:1以上）。";
+              box.appendChild(wn);
+            }
             var note = document.createElement("div"); note.className = "pal-note"; note.textContent = "四角はGoogleカレンダー側の色、虹色の丸は好きな色を選べます。";
             box.appendChild(note);
           }
@@ -2866,7 +2875,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-14 r35";
+      var APP_VERSION = "2026-12-14 r37";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3280,7 +3289,7 @@
         document.getElementById("evDate").disabled = dis;
         document.getElementById("evTime").disabled = dis || e.allDay;
         document.getElementById("evEnd").disabled = dis || e.allDay;
-        openPop("evPop"); prevEvDate = document.getElementById("evDate").value; syncDur(); updateDurSel(); refreshRepeatLabels();
+        openPop("evPop"); prevEvDate = document.getElementById("evDate").value; syncDur(); updateDurSel(); refreshRepeatLabels(); chipContrastHint();
       }
       document.getElementById("evAllDay").addEventListener("change", function(){
         var on = document.getElementById("evAllDay").checked;
@@ -3292,6 +3301,7 @@
         }
         fillAlertOptions(); updateDurSel();
       });
+      document.getElementById("todayFab").addEventListener("click", function(){ goToday(); });
       document.getElementById("addBtn").addEventListener("click", function(){
         openAdd(key(selected));
       });
@@ -3374,6 +3384,17 @@
       });
       renderTagList(); renderEvTags();
       document.getElementById("evCal").addEventListener("change", function(){ updateSaveLabel(); renderCalPick(); });
+      function chipContrastHint(){
+        var msg = document.getElementById("evMsg"); if (!msg) return;
+        var sel = document.getElementById("evCal"), cal = sel ? calendars.filter(function(x){ return x.id === sel.value; })[0] : null;
+        if (document.getElementById("evAllDay").checked && cal && isHexColor(cal.color)){
+          var r = contrastRatio(fg(cal.color), cal.color);
+          if (r < 4.5){ msg.textContent = "⚠ このカレンダーの色だと、終日予定の文字が読みにくい可能性があります（コントラスト比 " + r.toFixed(1) + ":1）。色は設定の「カレンダー」で変えられます。"; return; }
+        }
+        if (msg.textContent.indexOf("⚠ このカレンダーの色") === 0) msg.textContent = "";
+      }
+      document.getElementById("evAllDay").addEventListener("change", chipContrastHint);
+      document.getElementById("evCal").addEventListener("change", chipContrastHint);
       document.getElementById("evRepeat").addEventListener("change", refreshRepeatUi);
       document.getElementById("evRepeat").addEventListener("change", refreshRepeatLabels);
       document.getElementById("evNthWeek").addEventListener("change", refreshRepeatLabels);
