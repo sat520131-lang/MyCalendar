@@ -393,6 +393,8 @@
       .pal-sw{ width:32px; height:32px; min-height:32px; border-radius:50%; border:2px solid transparent; cursor:pointer; padding:0; position:relative; flex:none; }
       .pal-sw.on{ border-color:var(--ink); box-shadow:inset 0 0 0 2px var(--sheet); }
       .pal-sw.google{ border-radius:9px; }
+      .pal-sw.custom{ background:conic-gradient(#ef5350,#ffa726,#9ccc65,#26c6da,#5c6bc0,#ab47bc,#ef5350); overflow:hidden; }
+      .pal-sw.custom input{ position:absolute; inset:0; width:100%; height:100%; min-height:0; opacity:0; border:0; padding:0; margin:0; cursor:pointer; }
       .pal-note{ font-size:11px; color:var(--ink-2); margin-top:6px; }
       .home-note{ font-size:12.5px; line-height:1.7; color:var(--ink); margin-top:6px; }
 
@@ -918,6 +920,8 @@
       function mixColor(a, b, p){ var A=hexRgb(a), B=hexRgb(b); return "rgb("+Math.round(A[0]+(B[0]-A[0])*p)+","+Math.round(A[1]+(B[1]-A[1])*p)+","+Math.round(A[2]+(B[2]-A[2])*p)+")"; }
       function shade(a, p){ return p<0 ? mixColor(a, "#000000", -p) : mixColor(a, "#ffffff", p); }
       function isHexColor(c){ return typeof c === "string" && /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(c); }
+      function hex6(c){ c = String(c || ""); if (/^#[0-9a-fA-F]{3}$/.test(c)) c = "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; return /^#[0-9a-fA-F]{6}$/.test(c) ? c.toLowerCase() : "#7e57c2"; }
+      function addRecentColor(c){ c = hex6(c); settings.recentColors = [c].concat((settings.recentColors || []).filter(function(x){ return x !== c; })).slice(0, 8); }
       function safeColor(c, fb){ return isHexColor(c) ? c : (fb || "#9aa0a6"); }
       function luminance(h){ var c=hexRgb(h); return (0.299*c[0]+0.587*c[1]+0.114*c[2])/255; }
 
@@ -1032,6 +1036,7 @@
         enabledViews: ["month", "week", "day"],
         gestures: { drag:true, dbltap:true, swipeNav:true },
         calColors: {},
+        recentColors: [],
         consented: false,
         hint: "",
         tags: [],
@@ -1063,6 +1068,7 @@
         settings.gestures.drag = true; settings.gestures.dbltap = true; settings.gestures.swipeNav = true;
         settings.weekStart = 1; settings.refill = "auto";
         Object.keys(settings.calColors).forEach(function(k){ if (!isHexColor(settings.calColors[k])) delete settings.calColors[k]; });
+        settings.recentColors = Array.isArray(settings.recentColors) ? settings.recentColors.filter(isHexColor).slice(0, 8) : [];
         if (!Array.isArray(settings.tags)) settings.tags = [];
         if (settings.themePreset !== "custom" && !THEME_PRESETS.some(function(p){ return p.id === settings.themePreset; })) settings.themePreset = "red";
         /* week start is a two-way choice: Monday or Sunday */
@@ -2031,8 +2037,25 @@
             g.style.background = cal.backgroundColor; g.title = "Googleカレンダーの色"; g.setAttribute("aria-label", "Googleカレンダーの色を使う");
             g.addEventListener("click", function(){ setCalColor(cal, cal.backgroundColor); });
             pal.appendChild(g);
+            var recents = settings.recentColors || [];
+            recents.forEach(function(c){
+              if (PALETTE.indexOf(c) >= 0 || c === cal.backgroundColor) return;
+              var rb = document.createElement("button");
+              rb.type = "button"; rb.className = "pal-sw" + (cal.color === c ? " on" : "");
+              rb.style.background = c; rb.title = "最近使った色"; rb.setAttribute("aria-label", "最近使った色 " + c);
+              rb.addEventListener("click", function(){ setCalColor(cal, c); });
+              pal.appendChild(rb);
+            });
+            var isCustom = cal.color !== cal.backgroundColor && PALETTE.indexOf(cal.color) < 0 && recents.indexOf(cal.color) < 0;
+            var cu = document.createElement("label");
+            cu.className = "pal-sw custom" + (isCustom ? " on" : ""); cu.title = "好きな色を選ぶ";
+            if (isCustom) cu.style.background = cal.color;
+            var ci = document.createElement("input");
+            ci.type = "color"; ci.value = hex6(cal.color); ci.setAttribute("aria-label", cal.summary + " の色を自由に選ぶ");
+            ci.addEventListener("change", function(){ addRecentColor(ci.value); setCalColor(cal, ci.value); });
+            cu.appendChild(ci); pal.appendChild(cu);
             box.appendChild(pal);
-            var note = document.createElement("div"); note.className = "pal-note"; note.textContent = "右端の四角は、Googleカレンダー側の色です。";
+            var note = document.createElement("div"); note.className = "pal-note"; note.textContent = "四角はGoogleカレンダー側の色、虹色の丸は好きな色を選べます。";
             box.appendChild(note);
           }
           wrap.appendChild(box);
@@ -2843,7 +2866,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-14 r34";
+      var APP_VERSION = "2026-12-14 r35";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
