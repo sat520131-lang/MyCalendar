@@ -874,7 +874,7 @@
         <div class="ev-row2">
           <div><label for="evRepeat">繰り返し</label><select id="evRepeat">
             <option value="none">なし</option><option value="daily">毎日</option><option value="weekdays">平日（月〜金）</option>
-            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="yearly">毎年</option>
+            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="monthly_last">毎月（最終○曜）</option><option value="yearly">毎年</option>
           </select></div>
           <div id="evRepeatEndWrap" hidden><label for="evRepeatEnd">終わり</label><select id="evRepeatEnd">
             <option value="never">ずっと</option><option value="count">回数で指定</option><option value="until">日付で指定</option>
@@ -1649,14 +1649,12 @@
       }
       function nthByDay(date){
         var d = parseKey(date), n = Math.ceil(d.getDate() / 7);
-        var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-        var w = (d.getDate() + 7 > last) ? -1 : n;
-        return w + ["SU","MO","TU","WE","TH","FR","SA"][d.getDay()];
+        return n + ["SU","MO","TU","WE","TH","FR","SA"][d.getDay()];
       }
       function buildRRule(date, allDay){
         var el = document.getElementById("evRepeat"); if (el.disabled || el.value === "none") return null;
         var d0 = parseKey(date), wd = ["SU","MO","TU","WE","TH","FR","SA"][d0.getDay()];
-        var map = { monthly_nth:"FREQ=MONTHLY;BYDAY=" + nthByDay(date), daily:"FREQ=DAILY", weekdays:"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly:"FREQ=WEEKLY", biweekly:"FREQ=WEEKLY;INTERVAL=2", monthly:"FREQ=MONTHLY", yearly:"FREQ=YEARLY" };
+        var map = { monthly_nth:"FREQ=MONTHLY;BYDAY=" + nthByDay(date), monthly_last:"FREQ=MONTHLY;BYDAY=-1" + wd, daily:"FREQ=DAILY", weekdays:"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly:"FREQ=WEEKLY", biweekly:"FREQ=WEEKLY;INTERVAL=2", monthly:"FREQ=MONTHLY", yearly:"FREQ=YEARLY" };
         var r = map[el.value];
         if (el.value === "custom"){
           var freq = document.getElementById("evRepFreq").value;
@@ -1737,7 +1735,7 @@
         if (f === "DAILY" && iv === 1 && !by) v = "daily";
         else if (f === "WEEKLY" && iv === 1 && by === "MO,TU,WE,TH,FR") v = "weekdays";
         else if (f === "WEEKLY" && (iv === 1 || iv === 2) && by.indexOf(",") < 0 && !o.BYMONTHDAY) v = iv === 1 ? "weekly" : "biweekly";
-        else if (f === "MONTHLY" && iv === 1 && (m = /^(-?\d)(SU|MO|TU|WE|TH|FR|SA)$/.exec(by)) && ["1", "2", "3", "4", "-1"].indexOf(m[1]) >= 0){ v = "monthly_nth"; nw = m[1]; nd = String(DOW2[m[2]]); }
+        else if (f === "MONTHLY" && iv === 1 && (m = /^(-?\d)(SU|MO|TU|WE|TH|FR|SA)$/.exec(by)) && ["1", "2", "3", "4", "-1"].indexOf(m[1]) >= 0){ v = m[1] === "-1" ? "monthly_last" : "monthly_nth"; nw = m[1]; nd = String(DOW2[m[2]]); }
         else if (f === "MONTHLY" && iv === 1 && !by && !o.BYMONTHDAY) v = "monthly";
         else if (f === "YEARLY" && iv === 1 && !by) v = "yearly";
         var days = [], monthMode = "date";
@@ -3108,7 +3106,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-18 r50";
+      var APP_VERSION = "2026-12-18 r52";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3379,9 +3377,8 @@
       function refreshRepeatLabels(){
         var dv = document.getElementById("evDate").value; if (!dv) return;
         var d = parseKey(dv), w = DOW[d.getDay()] + "曜日", n = Math.ceil(d.getDate() / 7);
-        var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-        var nw = (d.getDate() + 7 > last) ? "-1" : String(n), nd = d.getDay();
-        var txt = { weekly: "毎週（" + w + "）", biweekly: "2週間ごと（" + w + "）", monthly: "毎月（" + d.getDate() + "日）", monthly_nth: "毎月（" + (nw === "-1" ? "最終" : "第" + nw) + DOW[nd] + "曜）", yearly: "毎年（" + (d.getMonth() + 1) + "月" + d.getDate() + "日）" };
+        var nw = String(n), nd = d.getDay();
+        var txt = { weekly: "毎週（" + w + "）", biweekly: "2週間ごと（" + w + "）", monthly: "毎月（" + d.getDate() + "日）", monthly_nth: "毎月（第" + nw + DOW[nd] + "曜）", monthly_last: "毎月（最終" + DOW[d.getDay()] + "曜）", yearly: "毎年（" + (d.getMonth() + 1) + "月" + d.getDate() + "日）" };
         Array.prototype.forEach.call(document.getElementById("evRepeat").options, function(o){ if (txt[o.value]) o.textContent = txt[o.value]; });
       }
       function updateEvChip(){
