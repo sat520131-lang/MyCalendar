@@ -3106,7 +3106,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-18 r48";
+      var APP_VERSION = "2026-12-18 r49";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3510,7 +3510,7 @@
         document.getElementById("evDesc").value = e.description || "";
         document.getElementById("evAllDay").checked = e.allDay;
         alertInit = remToVal(e.rem); fillAlertOptions(alertInit); resetRepeat(); resetFormTags(e.tags);
-        if (e.rec && !e.local){
+        if (e.rec && !e.local && editScope !== "one"){
           repeatRuleText = "読み込み中…";
           try { showRepeatRule(e, uid); } catch(err){ repeatRuleText = "（表示エラー: " + err.message + "）"; }
           refreshRepeatUi();
@@ -3531,7 +3531,7 @@
         document.getElementById("evTime").disabled = dis || e.allDay;
         document.getElementById("evEnd").disabled = dis || e.allDay;
         openPop("evPop"); prevEvDate = document.getElementById("evDate").value; syncDur(); updateDurSel(); refreshRepeatLabels(); chipContrastHint();
-        if (e.rec && !e.local){
+        if (e.rec && !e.local && editScope !== "one"){
           setTimeout(function(){
             if (editingUid !== uid) return;
             var v = document.getElementById("evRepeat").value;
