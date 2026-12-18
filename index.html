@@ -1781,10 +1781,10 @@
         };
         var c = ruleCache[ruleKey(e)];
         if (c) apply(c); else { repeatInit = "__loading"; repeatRuleText = "読み込み中…"; setRepeatDisplay("繰り返し予定（読み込み中…）"); }
-        fetchRuleNet(e).then(function(o){
+        Promise.race([fetchRuleNet(e), new Promise(function(res){ setTimeout(function(){ ruleStatus = "timeout"; res(null); }, 6000); })]).then(function(o){
           if (o) apply(o);
           else if (!c && editingUid === uid){
-            var why = ruleStatus === "notconn" || ruleStatus === "auth" ? "Googleに接続していません。再接続すると表示・変更できます" : ruleStatus === "offline" ? "オフラインです" : ruleStatus === "none" ? "元の予定に繰り返しのルールが見つかりませんでした" : "読み込めませんでした: " + String(ruleStatus).replace(/^error:/, "").slice(0, 90);
+            var why = ruleStatus === "notconn" || ruleStatus === "auth" ? "Googleに接続していません。再接続すると表示・変更できます" : ruleStatus === "offline" ? "オフラインです" : ruleStatus === "timeout" ? "読み込みがタイムアウトしました" : ruleStatus === "none" ? "元の予定に繰り返しのルールが見つかりませんでした" : "読み込めませんでした: " + String(ruleStatus).replace(/^error:/, "").slice(0, 90);
             repeatRuleText = "（" + why + "。選び直すと新しいルールに置き換わります）"; setRepeatDisplay("繰り返し予定"); repeatInit = repeatSig(); refreshRepeatUi();
             document.getElementById("evRepeatReconn").hidden = !(ruleStatus === "notconn" || ruleStatus === "auth");
           }
@@ -3106,7 +3106,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-18 r46";
+      var APP_VERSION = "2026-12-18 r47";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3526,7 +3526,17 @@
         document.getElementById("evTime").disabled = dis || e.allDay;
         document.getElementById("evEnd").disabled = dis || e.allDay;
         openPop("evPop"); prevEvDate = document.getElementById("evDate").value; syncDur(); updateDurSel(); refreshRepeatLabels(); chipContrastHint();
-        if (e.rec && !e.local) showRepeatRule(e, uid);
+        if (e.rec && !e.local){
+          try { showRepeatRule(e, uid); } catch(err){ repeatRuleText = "（表示エラー: " + err.message + "）"; refreshRepeatUi(); }
+          setTimeout(function(){
+            if (editingUid !== uid) return;
+            var v = document.getElementById("evRepeat").value;
+            if (v === "none" || repeatInit === "__loading" || repeatInit === null){
+              repeatInit = null;
+              try { showRepeatRule(e, uid); } catch(err){ repeatRuleText = "（表示エラー: " + err.message + "）"; refreshRepeatUi(); }
+            }
+          }, 900);
+        }
       }
       document.getElementById("evAllDay").addEventListener("change", function(){
         var on = document.getElementById("evAllDay").checked;
