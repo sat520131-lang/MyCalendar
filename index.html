@@ -885,10 +885,6 @@
             <div id="evRepMonthModeWrap" hidden><label for="evRepMonthMode">月の指定</label><select id="evRepMonthMode"><option value="date">日付</option><option value="nth">第○曜日</option></select></div>
             <div class="rep-days" id="evRepDays" hidden></div>
           </div>
-          <div id="evNthWrap" hidden><label>第何週の何曜日</label><div class="nth-row">
-            <select id="evNthWeek" aria-label="第何週"><option value="1">第1</option><option value="2">第2</option><option value="3">第3</option><option value="4">第4</option><option value="-1">最終</option></select>
-            <select id="evNthDow" aria-label="曜日"><option value="0">日</option><option value="1">月</option><option value="2">火</option><option value="3">水</option><option value="4">木</option><option value="5">金</option><option value="6">土</option></select>
-          </div></div>
           <div id="evRepeatCountWrap" hidden><label for="evRepeatCount">回数</label><input id="evRepeatCount" type="number" min="1" max="999" value="10" /></div>
           <div id="evRepeatUntilWrap" hidden><label for="evRepeatUntil">最後の日</label><input id="evRepeatUntil" type="date" /></div>
         </div>
@@ -1649,10 +1645,16 @@
         }
         return k;
       }
+      function nthByDay(date){
+        var d = parseKey(date), n = Math.ceil(d.getDate() / 7);
+        var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        var w = (d.getDate() + 7 > last) ? -1 : n;
+        return w + ["SU","MO","TU","WE","TH","FR","SA"][d.getDay()];
+      }
       function buildRRule(date, allDay){
         var el = document.getElementById("evRepeat"); if (el.disabled || el.value === "none") return null;
         var d0 = parseKey(date), wd = ["SU","MO","TU","WE","TH","FR","SA"][d0.getDay()];
-        var map = { monthly_nth:"FREQ=MONTHLY;BYDAY=" + document.getElementById("evNthWeek").value + ["SU","MO","TU","WE","TH","FR","SA"][+document.getElementById("evNthDow").value], daily:"FREQ=DAILY", weekdays:"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly:"FREQ=WEEKLY", biweekly:"FREQ=WEEKLY;INTERVAL=2", monthly:"FREQ=MONTHLY", yearly:"FREQ=YEARLY" };
+        var map = { monthly_nth:"FREQ=MONTHLY;BYDAY=" + nthByDay(date), daily:"FREQ=DAILY", weekdays:"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly:"FREQ=WEEKLY", biweekly:"FREQ=WEEKLY;INTERVAL=2", monthly:"FREQ=MONTHLY", yearly:"FREQ=YEARLY" };
         var r = map[el.value];
         if (el.value === "custom"){
           var freq = document.getElementById("evRepFreq").value;
@@ -1660,7 +1662,7 @@
           r = "FREQ=" + freq + (iv > 1 ? ";INTERVAL=" + iv : "");
           if (freq === "WEEKLY"){ var days = repDaysSelected(); r += ";BYDAY=" + (days.length ? days.join(",") : wd); }
           else if (freq === "MONTHLY" && document.getElementById("evRepMonthMode").value === "nth")
-            r += ";BYDAY=" + document.getElementById("evNthWeek").value + ["SU","MO","TU","WE","TH","FR","SA"][+document.getElementById("evNthDow").value];
+            r += ";BYDAY=" + nthByDay(date);
         }
         if (!r) return null;
         var end = document.getElementById("evRepeatEnd").value;
@@ -1681,9 +1683,9 @@
       }
       function refreshRepeatUi(){
         var cur = editingUid ? findEvent(editingUid) : null;
-        var off = document.getElementById("evCal").value === "__local" || document.getElementById("evSaveBtn").style.display === "none" || !!(cur && cur.rec && (editScope === "one" || repeatInit === null));
+        var off = document.getElementById("evCal").value === "__local" || document.getElementById("evSaveBtn").style.display === "none" || !!(cur && cur.rec && editScope === "one");
         var optNone = document.querySelector('#evRepeat option[value="none"]'); if (optNone) optNone.disabled = !!(cur && cur.rec);
-        ["evRepeat", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evNthWeek", "evNthDow", "evRepInterval", "evRepFreq", "evRepMonthMode"].forEach(function(id){ document.getElementById(id).disabled = off; });
+        ["evRepeat", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evRepInterval", "evRepFreq", "evRepMonthMode"].forEach(function(id){ document.getElementById(id).disabled = off; });
         Array.prototype.forEach.call(document.querySelectorAll("#evRepDays button"), function(b){ b.disabled = off; });
         var rv = document.getElementById("evRepeat").value, en = document.getElementById("evRepeatEnd").value, rvn = rv === "none" || rv === "x";
         document.getElementById("evRepeatEndWrap").hidden = rvn;
@@ -1693,13 +1695,13 @@
         document.getElementById("evCustomWrap").hidden = rv !== "custom";
         document.getElementById("evRepDays").hidden = !(rv === "custom" && freq === "WEEKLY");
         document.getElementById("evRepMonthModeWrap").hidden = !(rv === "custom" && freq === "MONTHLY");
-        document.getElementById("evNthWrap").hidden = !(rv === "monthly_nth" || (rv === "custom" && freq === "MONTHLY" && document.getElementById("evRepMonthMode").value === "nth"));
+
         var nt = document.getElementById("evRepeatNote");
         nt.hidden = !(cur && cur.rec);
         if (cur && cur.rec) nt.textContent = (repeatRuleText ? "現在の繰り返し: " + repeatRuleText + "。" : "") + (editScope === "all" ? "繰り返し予定すべてを変更します（日付の変更は反映されません。時刻・内容・繰り返しが対象です）。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : editScope === "following" ? "この日以降の予定をまとめて変更します。繰り返しも変えられます。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : "この予定だけを変更します。繰り返しを変えるには、「この予定以降すべて」か「すべての予定」を選んでください。");
       }
       var repeatRuleText = "", repeatInit = null;
-      function repeatSig(){ return ["evRepeat", "evNthWeek", "evNthDow", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evRepInterval", "evRepFreq", "evRepMonthMode"].map(function(id){ return document.getElementById(id).value; }).join("|") + "|" + repDaysSelected().join(","); }
+      function repeatSig(){ return ["evRepeat", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evRepInterval", "evRepFreq", "evRepMonthMode"].map(function(id){ return document.getElementById(id).value; }).join("|") + "|" + repDaysSelected().join(","); }
       function repeatChanged(){ return repeatInit !== null && repeatSig() !== repeatInit; }
       function resetRepeat(){ repeatInit = null; var rb0 = document.getElementById("evRepeatReconn"); if (rb0) rb0.hidden = true;
         repeatRuleText = "";
@@ -1767,22 +1769,23 @@
       function showRepeatRule(e, uid){
         var apply = function(o){
           if (editingUid !== uid) return;
+          if (repeatInit !== null && repeatInit !== "__loading" && repeatSig() !== repeatInit) return;
           var f = ruleToForm(o); repeatRuleText = ruleTextOf(o, e); document.getElementById("evRepeatReconn").hidden = true;
           if (f.v === "x"){ repeatRuleText += "（選択肢にない形です。選び直すと置き換わります）"; setRepeatDisplay(repeatRuleText); repeatInit = repeatSig(); refreshRepeatUi(); return; }
           var ox = document.querySelector('#evRepeat option[value="x"]'); if (ox) ox.remove();
-          document.getElementById("evRepeat").value = f.v; document.getElementById("evNthWeek").value = f.nw; document.getElementById("evNthDow").value = f.nd;
+          document.getElementById("evRepeat").value = f.v;
           document.getElementById("evRepeatEnd").value = f.end; document.getElementById("evRepeatCount").value = String(f.count); document.getElementById("evRepeatUntil").value = f.until;
           document.getElementById("evRepInterval").value = String(f.interval || 1); document.getElementById("evRepFreq").value = f.freq || "WEEKLY";
           document.getElementById("evRepMonthMode").value = f.monthMode || "date"; setRepDays(f.days || []);
           refreshRepeatUi(); refreshRepeatLabels(); repeatInit = repeatSig(); refreshRepeatUi();
         };
         var c = ruleCache[ruleKey(e)];
-        if (c) apply(c); else { repeatRuleText = "読み込み中…"; setRepeatDisplay("読み込み中…"); }
+        if (c) apply(c); else { repeatInit = "__loading"; repeatRuleText = "読み込み中…"; setRepeatDisplay("繰り返し予定（読み込み中…）"); }
         fetchRuleNet(e).then(function(o){
           if (o) apply(o);
           else if (!c && editingUid === uid){
             var why = ruleStatus === "notconn" || ruleStatus === "auth" ? "Googleに接続していません。再接続すると表示・変更できます" : ruleStatus === "offline" ? "オフラインです" : ruleStatus === "none" ? "元の予定に繰り返しのルールが見つかりませんでした" : "読み込めませんでした: " + String(ruleStatus).replace(/^error:/, "").slice(0, 90);
-            repeatRuleText = "（" + why + "）"; setRepeatDisplay("繰り返し予定");
+            repeatRuleText = "（" + why + "。選び直すと新しいルールに置き換わります）"; setRepeatDisplay("繰り返し予定"); repeatInit = repeatSig(); refreshRepeatUi();
             document.getElementById("evRepeatReconn").hidden = !(ruleStatus === "notconn" || ruleStatus === "auth");
           }
         });
@@ -1817,14 +1820,6 @@
           var ru = document.getElementById("evRepeatUntil").value;
           if (!ru){ msg.textContent = "繰り返しの最後の日を選んでください。"; return; }
           if (ru < date){ msg.textContent = "繰り返しの最後の日が、開始日より前になっています。"; return; }
-        }
-        if (!rptEl.disabled && rptEl.value === "monthly_nth"){
-          var nd = nthDate(date, +document.getElementById("evNthWeek").value, +document.getElementById("evNthDow").value);
-          if (nd !== date){
-            var shift = Math.round((parseKey(nd) - parseKey(date)) / 86400000);
-            document.getElementById("evEndDate").value = addDays(document.getElementById("evEndDate").value || date, shift);
-            document.getElementById("evDate").value = nd; date = nd;
-          }
         }
         if (calId === "__local"){
           if (cur && !cur.local){ msg.textContent = "Googleの予定は端末内に移せません。"; return; }
@@ -3111,7 +3106,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-18 r45";
+      var APP_VERSION = "2026-12-18 r46";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3382,8 +3377,8 @@
       function refreshRepeatLabels(){
         var dv = document.getElementById("evDate").value; if (!dv) return;
         var d = parseKey(dv), w = DOW[d.getDay()] + "曜日", n = Math.ceil(d.getDate() / 7);
-        var nthOn = document.getElementById("evRepeat").value === "monthly_nth";
-        var nw = nthOn ? document.getElementById("evNthWeek").value : (n >= 5 ? "-1" : String(n)), nd = nthOn ? +document.getElementById("evNthDow").value : d.getDay();
+        var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        var nw = (d.getDate() + 7 > last) ? "-1" : String(n), nd = d.getDay();
         var txt = { weekly: "毎週（" + w + "）", biweekly: "2週間ごと（" + w + "）", monthly: "毎月（" + d.getDate() + "日）", monthly_nth: "毎月（" + (nw === "-1" ? "最終" : "第" + nw) + DOW[nd] + "曜）", yearly: "毎年（" + (d.getMonth() + 1) + "月" + d.getDate() + "日）" };
         Array.prototype.forEach.call(document.getElementById("evRepeat").options, function(o){ if (txt[o.value]) o.textContent = txt[o.value]; });
       }
@@ -3557,13 +3552,6 @@
         openAdd(key(selected));
       });
       document.getElementById("evForm").addEventListener("submit", saveEvent);
-      document.getElementById("evRepeat").addEventListener("change", function(){
-        if (document.getElementById("evRepeat").value !== "monthly_nth") return;
-        var dv = document.getElementById("evDate").value; if (!dv) return;
-        var d = parseKey(dv), n = Math.ceil(d.getDate() / 7);
-        document.getElementById("evNthWeek").value = n >= 5 ? "-1" : String(n);
-        document.getElementById("evNthDow").value = String(d.getDay());
-      });
       document.getElementById("scopePop").addEventListener("click", function(e){
         var b = e.target.closest("[data-scope]"); if (!b) return;
         var f = scopeCb; scopeCb = null; closePops();
@@ -3648,8 +3636,6 @@
       document.getElementById("evCal").addEventListener("change", chipContrastHint);
       document.getElementById("evRepeat").addEventListener("change", refreshRepeatUi);
       document.getElementById("evRepeat").addEventListener("change", refreshRepeatLabels);
-      document.getElementById("evNthWeek").addEventListener("change", refreshRepeatLabels);
-      document.getElementById("evNthDow").addEventListener("change", refreshRepeatLabels);
       document.getElementById("evRepeatEnd").addEventListener("change", refreshRepeatUi);
       document.getElementById("evRepFreq").addEventListener("change", refreshRepeatUi);
       document.getElementById("evRepMonthMode").addEventListener("change", refreshRepeatUi);
