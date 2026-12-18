@@ -874,7 +874,7 @@
         <div class="ev-row2">
           <div><label for="evRepeat">繰り返し</label><select id="evRepeat">
             <option value="none">なし</option><option value="daily">毎日</option><option value="weekdays">平日（月〜金）</option>
-            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="monthly_last">毎月（最終○曜）</option><option value="yearly">毎年</option>
+            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="monthly_last">毎月（最終○曜）</option><option value="yearly">毎年</option><option value="custom">カスタム…</option>
           </select></div>
           <div id="evRepeatEndWrap" hidden><label for="evRepeatEnd">終わり</label><select id="evRepeatEnd">
             <option value="never">ずっと</option><option value="count">回数で指定</option><option value="until">日付で指定</option>
@@ -1649,7 +1649,7 @@
       }
       function nthByDay(date){
         var d = parseKey(date), n = Math.ceil(d.getDate() / 7);
-        return n + ["SU","MO","TU","WE","TH","FR","SA"][d.getDay()];
+        return (n >= 5 ? -1 : n) + ["SU","MO","TU","WE","TH","FR","SA"][d.getDay()];
       }
       function buildRRule(date, allDay){
         var el = document.getElementById("evRepeat"); if (el.disabled || el.value === "none") return null;
@@ -1746,6 +1746,7 @@
           if ((f === "DAILY" || f === "YEARLY") && by) v = "x";
           if (f === "WEEKLY" && by && days.length !== by.split(",").length) v = "x";
           if (f === "MONTHLY" && by && monthMode !== "nth") v = "x";
+          if (o.BYMONTHDAY || o.BYYEARDAY || o.BYWEEKNO) v = "x";
         }
         return { v: v, nw: nw, nd: nd, interval: iv, freq: f || "WEEKLY", days: days, monthMode: monthMode, end: o.COUNT ? "count" : o.UNTIL ? "until" : "never", count: +o.COUNT || 10, until: ruleUntilKey(o.UNTIL) };
       }
@@ -3106,7 +3107,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-18 r52";
+      var APP_VERSION = "2026-12-19 r53";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3509,7 +3510,7 @@
         document.getElementById("evDesc").value = e.description || "";
         document.getElementById("evAllDay").checked = e.allDay;
         alertInit = remToVal(e.rem); fillAlertOptions(alertInit); resetRepeat(); resetFormTags(e.tags);
-        if (e.rec && !e.local && editScope !== "one"){
+        if (e.rec && !e.local){
           repeatRuleText = "読み込み中…";
           try { showRepeatRule(e, uid); } catch(err){ repeatRuleText = "（表示エラー: " + err.message + "）"; }
           refreshRepeatUi();
@@ -3530,7 +3531,7 @@
         document.getElementById("evTime").disabled = dis || e.allDay;
         document.getElementById("evEnd").disabled = dis || e.allDay;
         openPop("evPop"); prevEvDate = document.getElementById("evDate").value; syncDur(); updateDurSel(); refreshRepeatLabels(); chipContrastHint();
-        if (e.rec && !e.local && editScope !== "one"){
+        if (e.rec && !e.local){
           setTimeout(function(){
             if (editingUid !== uid) return;
             var v = document.getElementById("evRepeat").value;
