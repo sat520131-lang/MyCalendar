@@ -622,6 +622,8 @@
       .rep-days{ display:flex; gap:4px; flex:1 1 100%; }
       .rep-days button{ flex:1; min-height:34px; border:1px solid var(--line); border-radius:50%; background:var(--sheet); color:var(--ink-2); font-size:12px; cursor:pointer; padding:0; }
       .rep-days button.on{ background:var(--theme); border-color:var(--theme); color:#fff; font-weight:700; }
+      #evRepeatCountWrap, #evRepeatUntilWrap{ margin-top:6px; }
+      #evRepeatCountWrap input, #evRepeatUntilWrap input{ width:100%; margin:0; box-sizing:border-box; }
       .ev2 .ev-loc, .ev2 textarea{ margin:0; }
       .ev2 textarea{ min-height:52px; height:52px; }
       /* ---- round 16 ---- */
@@ -872,11 +874,13 @@
         <div class="ev-row2">
           <div><label for="evRepeat">繰り返し</label><select id="evRepeat">
             <option value="none">なし</option><option value="daily">毎日</option><option value="weekdays">平日（月〜金）</option>
-            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="yearly">毎年</option><option value="custom">カスタム…</option>
+            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="yearly">毎年</option>
           </select></div>
           <div id="evRepeatEndWrap" hidden><label for="evRepeatEnd">終わり</label><select id="evRepeatEnd">
             <option value="never">ずっと</option><option value="count">回数で指定</option><option value="until">日付で指定</option>
-          </select></div>
+          </select>
+          <div id="evRepeatCountWrap" hidden><input id="evRepeatCount" type="number" min="1" max="999" value="10" aria-label="回数" /></div>
+          <div id="evRepeatUntilWrap" hidden><input id="evRepeatUntil" type="date" aria-label="最後の日" /></div></div>
         </div>
         <div class="rep-extra">
           <div class="rep-custom" id="evCustomWrap" hidden>
@@ -885,8 +889,6 @@
             <div id="evRepMonthModeWrap" hidden><label for="evRepMonthMode">月の指定</label><select id="evRepMonthMode"><option value="date">日付</option><option value="nth">第○曜日</option></select></div>
             <div class="rep-days" id="evRepDays" hidden></div>
           </div>
-          <div id="evRepeatCountWrap" hidden><label for="evRepeatCount">回数</label><input id="evRepeatCount" type="number" min="1" max="999" value="10" /></div>
-          <div id="evRepeatUntilWrap" hidden><label for="evRepeatUntil">最後の日</label><input id="evRepeatUntil" type="date" /></div>
         </div>
         <div class="ev-row2">
           <div><label for="evAlert">通知</label><select id="evAlert"></select></div>
@@ -3106,7 +3108,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-18 r49";
+      var APP_VERSION = "2026-12-18 r50";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
