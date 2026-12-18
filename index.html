@@ -616,6 +616,12 @@
       .rep-extra{ display:flex; flex-wrap:wrap; gap:8px; }
       .rep-extra > div[hidden]{ display:none; }
       .rep-extra label{ display:block; font-size:11px; color:var(--ink-2); margin:0 0 2px; }
+      .rep-custom{ flex:1 1 100%; display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+      .rep-custom[hidden]{ display:none; }
+      .rep-custom input[type="number"]{ width:64px; }
+      .rep-days{ display:flex; gap:4px; flex:1 1 100%; }
+      .rep-days button{ flex:1; min-height:34px; border:1px solid var(--line); border-radius:50%; background:var(--sheet); color:var(--ink-2); font-size:12px; cursor:pointer; padding:0; }
+      .rep-days button.on{ background:var(--theme); border-color:var(--theme); color:#fff; font-weight:700; }
       .ev2 .ev-loc, .ev2 textarea{ margin:0; }
       .ev2 textarea{ min-height:52px; height:52px; }
       /* ---- round 16 ---- */
@@ -866,20 +872,28 @@
         <div class="ev-row2">
           <div><label for="evRepeat">繰り返し</label><select id="evRepeat">
             <option value="none">なし</option><option value="daily">毎日</option><option value="weekdays">平日（月〜金）</option>
-            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="yearly">毎年</option>
+            <option value="weekly">毎週</option><option value="biweekly">2週間ごと</option><option value="monthly">毎月</option><option value="monthly_nth">毎月（第○曜）</option><option value="yearly">毎年</option><option value="custom">カスタム…</option>
           </select></div>
-          <div><label for="evAlert">通知</label><select id="evAlert"></select></div>
+          <div id="evRepeatEndWrap" hidden><label for="evRepeatEnd">終わり</label><select id="evRepeatEnd">
+            <option value="never">ずっと</option><option value="count">回数で指定</option><option value="until">日付で指定</option>
+          </select></div>
         </div>
         <div class="rep-extra">
+          <div class="rep-custom" id="evCustomWrap" hidden>
+            <div><label for="evRepInterval">間隔</label><input id="evRepInterval" type="number" min="1" max="999" value="1" /></div>
+            <div><label for="evRepFreq">単位</label><select id="evRepFreq"><option value="DAILY">日ごと</option><option value="WEEKLY">週ごと</option><option value="MONTHLY">か月ごと</option><option value="YEARLY">年ごと</option></select></div>
+            <div id="evRepMonthModeWrap" hidden><label for="evRepMonthMode">月の指定</label><select id="evRepMonthMode"><option value="date">日付</option><option value="nth">第○曜日</option></select></div>
+            <div class="rep-days" id="evRepDays" hidden></div>
+          </div>
           <div id="evNthWrap" hidden><label>第何週の何曜日</label><div class="nth-row">
             <select id="evNthWeek" aria-label="第何週"><option value="1">第1</option><option value="2">第2</option><option value="3">第3</option><option value="4">第4</option><option value="-1">最終</option></select>
             <select id="evNthDow" aria-label="曜日"><option value="0">日</option><option value="1">月</option><option value="2">火</option><option value="3">水</option><option value="4">木</option><option value="5">金</option><option value="6">土</option></select>
           </div></div>
-          <div id="evRepeatEndWrap" hidden><label for="evRepeatEnd">終わり</label><select id="evRepeatEnd">
-            <option value="never">ずっと</option><option value="count">回数で指定</option><option value="until">日付で指定</option>
-          </select></div>
           <div id="evRepeatCountWrap" hidden><label for="evRepeatCount">回数</label><input id="evRepeatCount" type="number" min="1" max="999" value="10" /></div>
           <div id="evRepeatUntilWrap" hidden><label for="evRepeatUntil">最後の日</label><input id="evRepeatUntil" type="date" /></div>
+        </div>
+        <div class="ev-row2">
+          <div><label for="evAlert">通知</label><select id="evAlert"></select></div>
         </div>
         <div class="pal-note" id="evRepeatNote" hidden>繰り返し予定の1回分を編集しています。繰り返しの設定は、Googleカレンダーで変更してください。</div>
         <button type="button" id="evRepeatReconn" hidden>Googleに再接続</button>
@@ -1639,7 +1653,16 @@
         var el = document.getElementById("evRepeat"); if (el.disabled || el.value === "none") return null;
         var d0 = parseKey(date), wd = ["SU","MO","TU","WE","TH","FR","SA"][d0.getDay()];
         var map = { monthly_nth:"FREQ=MONTHLY;BYDAY=" + document.getElementById("evNthWeek").value + ["SU","MO","TU","WE","TH","FR","SA"][+document.getElementById("evNthDow").value], daily:"FREQ=DAILY", weekdays:"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", weekly:"FREQ=WEEKLY", biweekly:"FREQ=WEEKLY;INTERVAL=2", monthly:"FREQ=MONTHLY", yearly:"FREQ=YEARLY" };
-        var r = map[el.value]; if (!r) return null;
+        var r = map[el.value];
+        if (el.value === "custom"){
+          var freq = document.getElementById("evRepFreq").value;
+          var iv = Math.max(1, Math.min(999, parseInt(document.getElementById("evRepInterval").value, 10) || 1));
+          r = "FREQ=" + freq + (iv > 1 ? ";INTERVAL=" + iv : "");
+          if (freq === "WEEKLY"){ var days = repDaysSelected(); r += ";BYDAY=" + (days.length ? days.join(",") : wd); }
+          else if (freq === "MONTHLY" && document.getElementById("evRepMonthMode").value === "nth")
+            r += ";BYDAY=" + document.getElementById("evNthWeek").value + ["SU","MO","TU","WE","TH","FR","SA"][+document.getElementById("evNthDow").value];
+        }
+        if (!r) return null;
         var end = document.getElementById("evRepeatEnd").value;
         if (end === "count") r += ";COUNT=" + Math.max(1, Math.min(999, parseInt(document.getElementById("evRepeatCount").value, 10) || 1));
         else if (end === "until"){
@@ -1648,28 +1671,43 @@
         }
         return "RRULE:" + r;
       }
+      function repDaysSelected(){
+        return Array.prototype.map.call(document.querySelectorAll("#evRepDays button.on"), function(b){ return b.getAttribute("data-dow"); });
+      }
+      function setRepDays(codes){
+        Array.prototype.forEach.call(document.querySelectorAll("#evRepDays button"), function(b){
+          b.classList.toggle("on", codes.indexOf(b.getAttribute("data-dow")) >= 0);
+        });
+      }
       function refreshRepeatUi(){
         var cur = editingUid ? findEvent(editingUid) : null;
         var off = document.getElementById("evCal").value === "__local" || document.getElementById("evSaveBtn").style.display === "none" || !!(cur && cur.rec && (editScope === "one" || repeatInit === null));
         var optNone = document.querySelector('#evRepeat option[value="none"]'); if (optNone) optNone.disabled = !!(cur && cur.rec);
-        ["evRepeat", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evNthWeek", "evNthDow"].forEach(function(id){ document.getElementById(id).disabled = off; });
+        ["evRepeat", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evNthWeek", "evNthDow", "evRepInterval", "evRepFreq", "evRepMonthMode"].forEach(function(id){ document.getElementById(id).disabled = off; });
+        Array.prototype.forEach.call(document.querySelectorAll("#evRepDays button"), function(b){ b.disabled = off; });
         var rv = document.getElementById("evRepeat").value, en = document.getElementById("evRepeatEnd").value, rvn = rv === "none" || rv === "x";
         document.getElementById("evRepeatEndWrap").hidden = rvn;
         document.getElementById("evRepeatCountWrap").hidden = rvn || en !== "count";
         document.getElementById("evRepeatUntilWrap").hidden = rvn || en !== "until";
-        document.getElementById("evNthWrap").hidden = rv !== "monthly_nth";
+        var freq = document.getElementById("evRepFreq").value;
+        document.getElementById("evCustomWrap").hidden = rv !== "custom";
+        document.getElementById("evRepDays").hidden = !(rv === "custom" && freq === "WEEKLY");
+        document.getElementById("evRepMonthModeWrap").hidden = !(rv === "custom" && freq === "MONTHLY");
+        document.getElementById("evNthWrap").hidden = !(rv === "monthly_nth" || (rv === "custom" && freq === "MONTHLY" && document.getElementById("evRepMonthMode").value === "nth"));
         var nt = document.getElementById("evRepeatNote");
         nt.hidden = !(cur && cur.rec);
         if (cur && cur.rec) nt.textContent = (repeatRuleText ? "現在の繰り返し: " + repeatRuleText + "。" : "") + (editScope === "all" ? "繰り返し予定すべてを変更します（日付の変更は反映されません。時刻・内容・繰り返しが対象です）。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : editScope === "following" ? "この日以降の予定をまとめて変更します。繰り返しも変えられます。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : "この予定だけを変更します。繰り返しを変えるには、「この予定以降すべて」か「すべての予定」を選んでください。");
       }
       var repeatRuleText = "", repeatInit = null;
-      function repeatSig(){ return ["evRepeat", "evNthWeek", "evNthDow", "evRepeatEnd", "evRepeatCount", "evRepeatUntil"].map(function(id){ return document.getElementById(id).value; }).join("|"); }
+      function repeatSig(){ return ["evRepeat", "evNthWeek", "evNthDow", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evRepInterval", "evRepFreq", "evRepMonthMode"].map(function(id){ return document.getElementById(id).value; }).join("|") + "|" + repDaysSelected().join(","); }
       function repeatChanged(){ return repeatInit !== null && repeatSig() !== repeatInit; }
       function resetRepeat(){ repeatInit = null; var rb0 = document.getElementById("evRepeatReconn"); if (rb0) rb0.hidden = true;
         repeatRuleText = "";
         var ox = document.querySelector('#evRepeat option[value="x"]'); if (ox) ox.remove();
         document.getElementById("evRepeat").value = "none"; document.getElementById("evRepeatEnd").value = "never";
         document.getElementById("evRepeatCount").value = "10"; document.getElementById("evRepeatUntil").value = "";
+        document.getElementById("evRepInterval").value = "1"; document.getElementById("evRepFreq").value = "WEEKLY";
+        document.getElementById("evRepMonthMode").value = "date"; setRepDays([]);
         refreshRepeatUi();
       }
       /* ---- 繰り返し予定のルール（親の予定にだけ入っている）を読んで表示する ---- */
@@ -1698,7 +1736,16 @@
         else if (f === "MONTHLY" && iv === 1 && (m = /^(-?\d)(SU|MO|TU|WE|TH|FR|SA)$/.exec(by)) && ["1", "2", "3", "4", "-1"].indexOf(m[1]) >= 0){ v = "monthly_nth"; nw = m[1]; nd = String(DOW2[m[2]]); }
         else if (f === "MONTHLY" && iv === 1 && !by && !o.BYMONTHDAY) v = "monthly";
         else if (f === "YEARLY" && iv === 1 && !by) v = "yearly";
-        return { v: v, nw: nw, nd: nd, end: o.COUNT ? "count" : o.UNTIL ? "until" : "never", count: +o.COUNT || 10, until: ruleUntilKey(o.UNTIL) };
+        var days = [], monthMode = "date";
+        if (v === "x" && ["DAILY","WEEKLY","MONTHLY","YEARLY"].indexOf(f) >= 0 && !o.BYMONTH && !o.BYSETPOS && !o.BYWEEKNO && !o.BYYEARDAY){
+          v = "custom";
+          if (f === "WEEKLY") days = by ? by.split(",").filter(function(x){ return DOW2[x] !== undefined; }) : [];
+          if (f === "MONTHLY" && (m = /^(-?\d)(SU|MO|TU|WE|TH|FR|SA)$/.exec(by))){ monthMode = "nth"; nw = m[1]; nd = String(DOW2[m[2]]); }
+          if ((f === "DAILY" || f === "YEARLY") && by) v = "x";
+          if (f === "WEEKLY" && by && days.length !== by.split(",").length) v = "x";
+          if (f === "MONTHLY" && by && monthMode !== "nth") v = "x";
+        }
+        return { v: v, nw: nw, nd: nd, interval: iv, freq: f || "WEEKLY", days: days, monthMode: monthMode, end: o.COUNT ? "count" : o.UNTIL ? "until" : "never", count: +o.COUNT || 10, until: ruleUntilKey(o.UNTIL) };
       }
       function ruleTextOf(o, ev){
         var iv = +o.INTERVAL || 1, f = o.FREQ, by = o.BYDAY || "", d = ev.startDateObj || parseKey(ev.startKey), s;
@@ -1725,10 +1772,12 @@
           var ox = document.querySelector('#evRepeat option[value="x"]'); if (ox) ox.remove();
           document.getElementById("evRepeat").value = f.v; document.getElementById("evNthWeek").value = f.nw; document.getElementById("evNthDow").value = f.nd;
           document.getElementById("evRepeatEnd").value = f.end; document.getElementById("evRepeatCount").value = String(f.count); document.getElementById("evRepeatUntil").value = f.until;
+          document.getElementById("evRepInterval").value = String(f.interval || 1); document.getElementById("evRepFreq").value = f.freq || "WEEKLY";
+          document.getElementById("evRepMonthMode").value = f.monthMode || "date"; setRepDays(f.days || []);
           refreshRepeatUi(); refreshRepeatLabels(); repeatInit = repeatSig(); refreshRepeatUi();
         };
         var c = ruleCache[ruleKey(e)];
-        if (c) apply(c); else setRepeatDisplay("読み込み中…");
+        if (c) apply(c); else { repeatRuleText = "読み込み中…"; setRepeatDisplay("読み込み中…"); }
         fetchRuleNet(e).then(function(o){
           if (o) apply(o);
           else if (!c && editingUid === uid){
@@ -3062,7 +3111,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-17 r44";
+      var APP_VERSION = "2026-12-18 r45";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3602,6 +3651,17 @@
       document.getElementById("evNthWeek").addEventListener("change", refreshRepeatLabels);
       document.getElementById("evNthDow").addEventListener("change", refreshRepeatLabels);
       document.getElementById("evRepeatEnd").addEventListener("change", refreshRepeatUi);
+      document.getElementById("evRepFreq").addEventListener("change", refreshRepeatUi);
+      document.getElementById("evRepMonthMode").addEventListener("change", refreshRepeatUi);
+      (function(){
+        var box = document.getElementById("evRepDays"), codes = ["SU","MO","TU","WE","TH","FR","SA"];
+        codes.forEach(function(c, i){
+          var b = document.createElement("button"); b.type = "button"; b.textContent = DOW[i]; b.setAttribute("data-dow", c);
+          b.setAttribute("aria-label", DOW[i] + "曜日");
+          b.addEventListener("click", function(){ b.classList.toggle("on"); });
+          box.appendChild(b);
+        });
+      })();
       renderSetCalList();
       document.addEventListener("gesturestart", function(e){ e.preventDefault(); });
       var lastTE = 0;
