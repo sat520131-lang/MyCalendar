@@ -618,7 +618,7 @@
       .rep-extra label{ display:block; font-size:11px; color:var(--ink-2); margin:0 0 2px; }
       .rep-custom{ flex:1 1 100%; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:flex-end; }
       .rep-custom[hidden]{ display:none; }
-      .rep-custom input[type="number"], .rep-custom select{ box-sizing:border-box; height:36px; min-height:36px; margin:0; padding:0 10px; }
+      .rep-custom input[type="number"], .rep-custom select{ box-sizing:border-box; height:2rem; min-height:2rem; margin:0; padding-top:0; padding-bottom:0; padding-left:10px; padding-right:10px; }
       .rep-custom input[type="number"]{ width:64px; }
       .rep-grp{ flex:1 1 100%; }
       .rep-days, .rep-weeks{ display:flex; flex-wrap:wrap; gap:6px; }
@@ -1792,8 +1792,8 @@
       }
       function refreshRepeatUi(){
         var cur = editingUid ? findEvent(editingUid) : null;
-        var off = document.getElementById("evCal").value === "__local" || document.getElementById("evSaveBtn").style.display === "none" || !!(cur && cur.rec && editScope === "one");
-        var optNone = document.querySelector('#evRepeat option[value="none"]'); if (optNone) optNone.disabled = !!(cur && cur.rec);
+        var off = document.getElementById("evCal").value === "__local" || document.getElementById("evSaveBtn").style.display === "none" ;
+        var optNone = document.querySelector('#evRepeat option[value="none"]'); if (optNone) optNone.disabled = !!(cur && cur.rec && editScope !== "one");
         ["evRepeat", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evRepInterval", "evRepFreq", "evRepMonthMode"].forEach(function(id){ document.getElementById(id).disabled = off; });
         Array.prototype.forEach.call(document.querySelectorAll("#evRepDays button, #evRepWeeks button"), function(b){ b.disabled = off; });
         var rv = document.getElementById("evRepeat").value, en = document.getElementById("evRepeatEnd").value, rvn = rv === "none" || rv === "x";
@@ -1810,7 +1810,7 @@
 
         var nt = document.getElementById("evRepeatNote");
         nt.hidden = !(cur && cur.rec);
-        if (cur && cur.rec) nt.textContent = (repeatRuleText ? "現在の繰り返し: " + repeatRuleText + "。" : "") + (editScope === "all" ? "繰り返し予定すべてを変更します（日付の変更は反映されません。時刻・内容・繰り返しが対象です）。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : editScope === "following" ? "この日以降の予定をまとめて変更します。繰り返しも変えられます。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : "この予定だけを変更します。繰り返しを変えるには、「この予定以降すべて」か「すべての予定」を選んでください。");
+        if (cur && cur.rec) nt.textContent = (repeatRuleText ? "現在の繰り返し: " + repeatRuleText + "。" : "") + (editScope === "all" ? "繰り返し予定すべてを変更します（日付の変更は反映されません。時刻・内容・繰り返しが対象です）。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : editScope === "following" ? "この日以降の予定をまとめて変更します。繰り返しも変えられます。繰り返しをやめるときは、終わりの日か回数を指定するか、予定を削除してください。" : "この予定だけを、繰り返しから外して通常の予定として保存します（元の繰り返しは変わりません）。必要なら、ここで新しい繰り返しも設定できます。");
       }
       var repeatRuleText = "", repeatInit = null;
       function repeatSig(){ return ["evRepeat", "evRepeatEnd", "evRepeatCount", "evRepeatUntil", "evRepInterval", "evRepFreq", "evRepMonthMode"].map(function(id){ return document.getElementById(id).value; }).join("|") + "|" + repDaysSelected().join(",") + "|" + repWeeksSelected().join(","); }
@@ -1946,6 +1946,7 @@
           msg.textContent = !accessToken ? "Googleに接続していません。「再接続」してから保存してください。" : "オフラインです。電波のあるところで保存してください。"; return;
         }
         if (cur && cur.rec && !cur.local && editScope !== "one"){ saveRecurring(cur, editScope, document.getElementById("evSaveBtn"), msg); return; }
+        if (cur && cur.rec && !cur.local){ saveDetached(cur, calId, date, document.getElementById("evSaveBtn"), msg); return; }
         var body = buildPayload(cur), btn = document.getElementById("evSaveBtn");
         if (isNew) body.id = newGoogleId(); /* 再送しても二重登録にならないよう、IDを固定する */
         var enc = encodeURIComponent, base = "/calendars/" + enc(calId) + "/events", H = {"Content-Type":"application/json"};
@@ -1969,7 +1970,13 @@
           closePops();
           selected = parseKey(date);
           if (cur && cur.local){ events = events.filter(function(x){ return x.uid !== cur.uid; }); saveLocal(); }
-          if (body.recurrence){ events = events.filter(function(x){ return !cur || x.uid !== cur.uid; }); saveCache(); syncAll(); } else { applyItem(item, calId, cur ? cur.uid : null); if (snap && !snap.local && snap.calendarId === calId) showUndo("予定を更新しました", function(){ undoEdit(snap); }); }
+          if (body.recurrence){
+            events = events.filter(function(x){ return !cur || x.uid !== cur.uid; }); saveCache(); syncAll();
+            if (snap && !snap.local) showUndo("予定を更新しました", function(){ undoAddRepeat(snap, calId, item); });
+          } else {
+            applyItem(item, calId, cur ? cur.uid : null);
+            if (snap && !snap.local) showUndo("予定を更新しました", function(){ undoEdit(snap, snap.calendarId !== calId ? { calId: calId, id: item.id } : null); });
+          }
         }).catch(function(e){
           btn.disabled = false; updateSaveLabel();
           if (isNew && e && (e.name === "TypeError" || e.message === "auth")){ queueOffline(calId, title, date, body); return; }
@@ -2191,10 +2198,11 @@
         var fs = document.getElementById("evDate").value, fl = document.getElementById("evEndDate").value || fs;
         var span = Math.max(0, Math.round((parseKey(fl) - parseKey(fs)) / 86400000));
         btn.disabled = true; btn.textContent = "保存中…";
-        var p;
+        var p, undoInfo = null;
         if (scope === "all"){
           p = apiFetch(base + enc(cur.rec)).then(function(parent){
             var ps = parent.start.date || parent.start.dateTime.slice(0, 10);
+            undoInfo = { kind: "all", parent: JSON.parse(JSON.stringify(parent)) };
             if (allDay){ body.start = { date: ps }; body.end = { date: addDays(ps, span + 1) }; }
             else { var tb = timedBody(ps, addDays(ps, span), document.getElementById("evTime").value || "10:00", document.getElementById("evEnd").value || "11:00"); body.start = tb.start; body.end = tb.end; }
             if (allDay && parent.start.dateTime){ body.start.dateTime = null; body.start.timeZone = null; body.end.dateTime = null; body.end.timeZone = null; }
@@ -2203,9 +2211,9 @@
             return apiFetch(base + enc(cur.rec), { method: "PATCH", headers: HJ, body: JSON.stringify(body) });
           });
         } else {
-          p = inspectSeriesSplit(cur).then(function(out){ return createSplitSeriesSafely(cur, out, body); });
+          p = inspectSeriesSplit(cur).then(function(out){ return createSplitSeriesSafely(cur, out, body).then(function(created){ undoInfo = { kind: "following", out: out, created: created }; }); });
         }
-        p.then(function(){ btn.disabled = false; updateSaveLabel(); closePops(); selected = parseKey(document.getElementById("evDate").value); syncAll(); })
+        p.then(function(){ btn.disabled = false; updateSaveLabel(); closePops(); selected = parseKey(document.getElementById("evDate").value); syncAll(); if (undoInfo) showUndo("繰り返し予定を更新しました", function(){ undoRecurring(cur, undoInfo); }); })
          .catch(function(e){ btn.disabled = false; updateSaveLabel(); msg.textContent = "保存できませんでした: " + (e.message === "auth" ? "認証の有効期限が切れました。「再接続」してください" : e.message); if (/新しい予定は作成されましたが/.test(e.message || "")) syncAll(); });
       }
       /* save the form as an on-device event while Google is not connected */
@@ -2283,12 +2291,79 @@
         .then(function(item){ applyItem(item, snap.calendarId, null); })
         .catch(function(e){ setSync("err", "元に戻せませんでした: " + e.message); });
       }
-      function undoEdit(snap){
+      function undoEdit(snap, moved){
         if (!accessToken){ setSync("err", "元に戻すには再接続してください"); return; }
         setSync("busy", "元に戻し中…");
-        apiFetch("/calendars/" + encodeURIComponent(snap.calendarId) + "/events/" + encodeURIComponent(snap.id), { method:"PATCH", headers:{"Content-Type":"application/json"}, body: JSON.stringify(snapBody(snap, true)) })
-        .then(function(item){ applyItem(item, snap.calendarId, snap.uid); })
-        .catch(function(e){ setSync("err", "元に戻せませんでした: " + e.message); });
+        var enc = encodeURIComponent;
+        var pre = moved ? apiFetch("/calendars/" + enc(moved.calId) + "/events/" + enc(moved.id) + "/move?destination=" + enc(snap.calendarId), { method:"POST" }) : Promise.resolve({ id: snap.id });
+        pre.then(function(m){ return apiFetch("/calendars/" + enc(snap.calendarId) + "/events/" + enc(m.id), { method:"PATCH", headers:{"Content-Type":"application/json"}, body: JSON.stringify(snapBody(snap, true)) }); })
+        .then(function(item){
+          if (moved) events = events.filter(function(x){ return !(x.calendarId === moved.calId && x.id === moved.id); });
+          applyItem(item, snap.calendarId, moved ? null : snap.uid);
+        })
+        .catch(function(e){ setSync("err", "元に戻せませんでした: " + (e.message === "auth" ? "再接続してください" : e.message)); syncAll(); });
+      }
+      /* 通常の予定に繰り返しを付けた編集を戻す: 元の予定を作り直してから、繰り返しの予定を消す */
+      function undoAddRepeat(snap, calId, item){
+        if (!accessToken){ setSync("err", "元に戻すには再接続してください"); return; }
+        setSync("busy", "元に戻し中…");
+        var enc = encodeURIComponent;
+        apiFetch("/calendars/" + enc(snap.calendarId) + "/events", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(snapBody(snap)) })
+        .then(function(){ return apiFetch("/calendars/" + enc(calId) + "/events/" + enc(item.id), { method:"DELETE" }); })
+        .then(function(){ syncAll(); })
+        .catch(function(e){ setSync("err", "元に戻せませんでした: " + (e.message === "auth" ? "再接続してください" : e.message)); syncAll(); });
+      }
+      /* 「この予定のみ」を繰り返しから外して保存する */
+      function saveDetached(cur, calId, date, btn, msg){
+        if (!navigator.onLine){ msg.textContent = "オフラインです。電波のあるところで保存してください。"; return; }
+        var enc = encodeURIComponent, base = "/calendars/" + enc(calId) + "/events";
+        var body = buildPayload(null);                       /* 新しい通常の予定として作る */
+        body.id = newGoogleId();
+        var av = document.getElementById("evAlert").value;
+        body.reminders = av === "default" ? { useDefault: true } : av === "none" ? { useDefault: false, overrides: [] } : { useDefault: false, overrides: [{ method: "popup", minutes: +av }] };
+        var tg = formTags.slice().sort(); if (tg.length) body.extendedProperties = { "private": { tags: JSON.stringify(tg) } };
+        btn.disabled = true; btn.textContent = "保存中…";
+        var made = null;
+        apiFetch(base, { method:"POST", headers:HJ, body: JSON.stringify(body) }).then(function(item){
+          made = item;
+          return apiFetch("/calendars/" + enc(cur.calendarId) + "/events/" + enc(cur.id), { method:"DELETE" }).catch(function(e){
+            return apiFetch(base + "/" + enc(item.id), { method:"DELETE" }).then(function(){ throw e; }, function(){ throw new Error("新しい予定は作成されましたが、元の回を外せませんでした。同期して確認してください"); });
+          });
+        }).then(function(){
+          btn.disabled = false; updateSaveLabel(); closePops(); selected = parseKey(date);
+          events = events.filter(function(x){ return x.uid !== cur.uid; });
+          if (body.recurrence){ saveCache(); syncAll(); } else applyItem(made, calId, null);
+          showUndo("この日だけ繰り返しから外して更新しました", function(){ undoDetach(cur, calId, made); });
+        }).catch(function(e){
+          btn.disabled = false; updateSaveLabel();
+          msg.textContent = "保存できませんでした: " + (e.message === "auth" ? "認証の有効期限が切れました。「再接続」してください" : e.message);
+          if (/新しい予定は作成されましたが/.test(e.message || "")) syncAll();
+        });
+      }
+      /* 元に戻す: 先に元の回を復活させ、そのあとで外して作った予定を消す（途中で失敗しても予定が消えない順序） */
+      function undoDetach(cur, calId, made){
+        if (!accessToken){ setSync("err", "元に戻すには再接続してください"); return; }
+        setSync("busy", "元に戻し中…");
+        var enc = encodeURIComponent;
+        apiFetch("/calendars/" + enc(cur.calendarId) + "/events/" + enc(cur.id), { method:"PATCH", headers:HJ, body: JSON.stringify({ status: "confirmed" }) })
+        .then(function(){ return apiFetch("/calendars/" + enc(calId) + "/events/" + enc(made.id), { method:"DELETE" }); })
+        .then(function(){ syncAll(); })
+        .catch(function(e){ setSync("err", "元に戻せませんでした: " + (e.message === "auth" ? "再接続してください" : e.message)); syncAll(); });
+      }
+      /* 繰り返し予定（以降すべて／すべて）の編集を戻す */
+      function undoRecurring(cur, u){
+        if (!accessToken){ setSync("err", "元に戻すには再接続してください"); return; }
+        setSync("busy", "元に戻し中…");
+        var enc = encodeURIComponent, base = "/calendars/" + enc(cur.calendarId) + "/events/", p;
+        function put(res, id){ var s = JSON.parse(JSON.stringify(res)); delete s.etag; return apiFetch(base + enc(id), { method:"PUT", headers:HJ, body: JSON.stringify(s) }); }
+        if (u.kind === "all") p = put(u.parent, cur.rec);
+        else {
+          var back = u.out.deleted ? put(Object.assign({}, u.out.parent, { status: "confirmed" }), u.out.recId)
+                                   : apiFetch(base + enc(u.out.recId), { method:"PATCH", headers:HJ, body: JSON.stringify({ recurrence: u.out.originalRecurrence }) });
+          p = back.then(function(){ return apiFetch(base + enc(u.created.id), { method:"DELETE" }); });
+        }
+        p.then(function(){ syncAll(); })
+         .catch(function(e){ setSync("err", "元に戻せませんでした: " + (e.message === "auth" ? "再接続してください" : e.message)); syncAll(); });
       }
       function restoreLocalEdit(snap){
         var i = -1; events.forEach(function(x, k){ if (x.uid === snap.uid) i = k; });
@@ -3220,7 +3295,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-19 r54";
+      var APP_VERSION = "2026-12-19 r55";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
@@ -3623,7 +3698,7 @@
         document.getElementById("evDesc").value = e.description || "";
         document.getElementById("evAllDay").checked = e.allDay;
         alertInit = remToVal(e.rem); fillAlertOptions(alertInit); resetRepeat(); resetFormTags(e.tags);
-        if (e.rec && !e.local){
+        if (e.rec && !e.local && editScope !== "one"){
           repeatRuleText = "読み込み中…";
           try { showRepeatRule(e, uid); } catch(err){ repeatRuleText = "（表示エラー: " + err.message + "）"; }
           refreshRepeatUi();
@@ -3644,7 +3719,7 @@
         document.getElementById("evTime").disabled = dis || e.allDay;
         document.getElementById("evEnd").disabled = dis || e.allDay;
         openPop("evPop"); prevEvDate = document.getElementById("evDate").value; syncDur(); updateDurSel(); refreshRepeatLabels(); chipContrastHint();
-        if (e.rec && !e.local){
+        if (e.rec && !e.local && editScope !== "one"){
           setTimeout(function(){
             if (editingUid !== uid) return;
             var v = document.getElementById("evRepeat").value;
