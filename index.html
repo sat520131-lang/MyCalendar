@@ -181,8 +181,11 @@
       .wk-tcols{ position:absolute; left:24px; right:0; top:0; bottom:0; display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
       .wcol.wt{ min-height:0; height:100%; position:relative; padding:0; }
       .wt .w-ev{ position:absolute; box-sizing:border-box; margin:0; padding:2px 3px; }
-      .toast{ position:fixed; left:12px; right:12px; bottom:calc(88px + env(safe-area-inset-bottom)); z-index:90; background:#2b2b2e; color:#fff; border-radius:12px; padding:10px 14px; display:flex; align-items:center; gap:12px; font-size:14px; max-width:456px; margin:0 auto; }
+      .toast{ position:fixed; left:12px; right:12px; top:calc(8px + env(safe-area-inset-top, 0px)); z-index:90; background:#2b2b2e; color:#fff; border-radius:12px; padding:10px 14px; display:flex; align-items:center; gap:12px; font-size:14px; max-width:456px; margin:0 auto; }
       .toast[hidden]{ display:none; }
+      .toast:not([hidden]){ animation:toast-in .22s ease-out; }
+      @keyframes toast-in{ from{ transform:translateY(-14px); opacity:0; } to{ transform:none; opacity:1; } }
+      @media (prefers-reduced-motion: reduce){ .toast:not([hidden]){ animation:none; } }
       .toast button{ margin-left:auto; border:0; background:transparent; color:#8ab4ff; font-weight:700; font-size:14px; cursor:pointer; }
       .drag-ghost{
         position:fixed; z-index:60; pointer-events:none; color:#fff; font-size:11px; font-weight:600;
@@ -3347,7 +3350,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-21 r63";
+      var APP_VERSION = "2026-12-21 r64";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
