@@ -181,12 +181,13 @@
       .wk-tcols{ position:absolute; left:24px; right:0; top:0; bottom:0; display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
       .wcol.wt{ min-height:0; height:100%; position:relative; padding:0; }
       .wt .w-ev{ position:absolute; box-sizing:border-box; margin:0; padding:2px 3px; }
-      .toast{ position:fixed; left:12px; right:12px; top:calc(8px + env(safe-area-inset-top, 0px)); z-index:90; background:#2b2b2e; color:#fff; border-radius:12px; padding:10px 14px; display:flex; align-items:center; gap:12px; font-size:14px; max-width:456px; margin:0 auto; }
+      .toast{ position:fixed; left:12px; right:12px; top:calc(8px + env(safe-area-inset-top, 0px)); z-index:90; background:rgba(43,43,46,.5); -webkit-backdrop-filter:blur(2px) brightness(.65) saturate(1.1); backdrop-filter:blur(2px) brightness(.65) saturate(1.1); color:#fff; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.6); border-radius:12px; padding:10px 14px; display:flex; align-items:center; gap:12px; font-size:14px; max-width:456px; margin:0 auto; }
       .toast[hidden]{ display:none; }
+      @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .toast{ background:rgba(43,43,46,.92); } }
       .toast:not([hidden]){ animation:toast-in .22s ease-out; }
       @keyframes toast-in{ from{ transform:translateY(-14px); opacity:0; } to{ transform:none; opacity:1; } }
       @media (prefers-reduced-motion: reduce){ .toast:not([hidden]){ animation:none; } }
-      .toast button{ margin-left:auto; border:0; background:transparent; color:#8ab4ff; font-weight:700; font-size:14px; cursor:pointer; }
+      .toast button{ margin-left:auto; flex:none; min-height:0; border:0; border-radius:0; padding:5px 2px; background:transparent; color:#fff; font-weight:700; font-size:14px; text-decoration:underline; text-underline-offset:4px; text-shadow:0 1px 3px rgba(0,0,0,.6); cursor:pointer; }
       .drag-ghost{
         position:fixed; z-index:60; pointer-events:none; color:#fff; font-size:11px; font-weight:600;
         padding:4px 8px; border-radius:5px; box-shadow:0 6px 18px rgba(0,0,0,.35); opacity:.92;
@@ -1260,9 +1261,21 @@
 
       function calById(id){ for (var i=0;i<calendars.length;i++) if (calendars[i].id===id) return calendars[i]; return null; }
       function isVisible(e){ return !hiddenCals[e.calendarId] && !(/#holiday@group\.v\.calendar\.google\.com$/.test(e.calendarId)); }
+      /* カレンダーの並び順（設定の「カレンダー」タブと同じ順）。同じ時刻・終日の予定が、日によって入れ替わらないようにする */
+      var calRankMap = {}, calRankSrc = null, calRankLen = -1;
+      function calRank(id){
+        if (calRankSrc !== calendars || calRankLen !== calendars.length){
+          calRankMap = {}; calendars.forEach(function(c, i){ calRankMap[c.id] = i; });
+          calRankSrc = calendars; calRankLen = calendars.length;
+        }
+        var r = calRankMap[id];
+        return r === undefined ? (id === "__local" ? 1000 : 1001) : r;
+      }
       function cmpEv(a, b){
         if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
         if (a.timeLabel !== b.timeLabel) return a.timeLabel < b.timeLabel ? -1 : 1;
+        var ra = calRank(a.calendarId), rb = calRank(b.calendarId);
+        if (ra !== rb) return ra - rb;
         return a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
       }
       var dayIdx = {}, idxDirty = true;
@@ -1477,7 +1490,7 @@
         var locals = [], cache = null;
         locals = (PRE.local || lsGet(LOCAL_KEY) || []).map(revive).map(function(e){ e.color = safeColor(e.color); return e; });
         cache = PRE.cache || lsGet(CACHE_KEY);
-        if (cache && cache.events){
+        if (cache && cache.events && ((cache.calendars && cache.calendars.length) || cache.events.length)){ /* 一度も接続していない（空の保存データ）ときは、サンプルを出す */
           calendars = (cache.calendars || []).map(function(c){ c.color = safeColor(settings.calColors[c.id] || c.color); return c; }); hiddenCals = cache.hidden || {};
           events = cache.events.map(revive).map(function(e){ e.color = safeColor(settings.calColors[e.calendarId] || e.color); return e; }).concat(locals);
           return cache.t;
@@ -2609,7 +2622,13 @@
         var days = [], list = [], seen = {}, out = {}, slots = [];
         for (var i = 0; i < 7; i++){ days.push(addDays(wKey, i)); out[days[i]] = []; }
         days.forEach(function(k){ evsOn(k).forEach(function(e){ if (multiOf(e) && (!onlyAllDay || e.allDay) && !seen[e.uid]){ seen[e.uid] = 1; list.push(e); } }); });
-        list.sort(function(a, b){ return a.startKey < b.startKey ? -1 : a.startKey > b.startKey ? 1 : (a.endKeyExcl < b.endKeyExcl ? 1 : -1); });
+        list.sort(function(a, b){
+          if (a.startKey !== b.startKey) return a.startKey < b.startKey ? -1 : 1;
+          if (a.endKeyExcl !== b.endKeyExcl) return a.endKeyExcl < b.endKeyExcl ? 1 : -1;
+          var ra = calRank(a.calendarId), rb = calRank(b.calendarId);
+          if (ra !== rb) return ra - rb;
+          return a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
+        });
         list.forEach(function(e){
           var st = e.startKey < days[0] ? days[0] : e.startKey, l = addDays(e.endKeyExcl, -1); if (l > days[6]) l = days[6];
           var si = 0; while (slots[si] !== undefined && slots[si] >= st) si++;
@@ -3350,7 +3369,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-21 r64";
+      var APP_VERSION = "2026-12-22 r70";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
