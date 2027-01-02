@@ -181,13 +181,13 @@
       .wk-tcols{ position:absolute; left:24px; right:0; top:0; bottom:0; display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
       .wcol.wt{ min-height:0; height:100%; position:relative; padding:0; }
       .wt .w-ev{ position:absolute; box-sizing:border-box; margin:0; padding:2px 3px; }
-      .toast{ position:fixed; left:12px; right:12px; top:calc(8px + env(safe-area-inset-top, 0px)); z-index:90; background:rgba(43,43,46,.5); -webkit-backdrop-filter:blur(2px) brightness(.65) saturate(1.1); backdrop-filter:blur(2px) brightness(.65) saturate(1.1); color:#fff; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.6); border-radius:12px; padding:10px 14px; display:flex; align-items:center; gap:12px; font-size:14px; max-width:456px; margin:0 auto; }
+      .toast{ position:fixed; left:12px; right:12px; top:calc(8px + env(safe-area-inset-top, 0px)); z-index:90; background:rgba(43,43,46,.5); -webkit-backdrop-filter:blur(2px) brightness(.55) saturate(1.1); backdrop-filter:blur(2px) brightness(.55) saturate(1.1); color:#fff; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.6); border-radius:12px; padding:10px 14px; display:flex; align-items:center; gap:12px; font-size:14px; max-width:456px; margin:0 auto; }
       .toast[hidden]{ display:none; }
       @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .toast{ background:rgba(43,43,46,.92); } }
       .toast:not([hidden]){ animation:toast-in .22s ease-out; }
       @keyframes toast-in{ from{ transform:translateY(-14px); opacity:0; } to{ transform:none; opacity:1; } }
       @media (prefers-reduced-motion: reduce){ .toast:not([hidden]){ animation:none; } }
-      .toast button{ margin-left:auto; flex:none; min-height:0; border:0; border-radius:0; padding:5px 2px; background:transparent; color:#fff; font-weight:700; font-size:14px; text-decoration:underline; text-underline-offset:4px; text-shadow:0 1px 3px rgba(0,0,0,.6); cursor:pointer; }
+      .toast button{ margin-left:auto; flex:none; min-height:0; border:0; border-radius:0; padding:5px 4px; background:transparent; color:var(--toast-btn, #ffd24d); font-weight:700; font-size:14px; text-decoration:none; text-shadow:0 1px 3px rgba(0,0,0,.6); cursor:pointer; }
       .drag-ghost{
         position:fixed; z-index:60; pointer-events:none; color:#fff; font-size:11px; font-weight:600;
         padding:4px 8px; border-radius:5px; box-shadow:0 6px 18px rgba(0,0,0,.35); opacity:.92;
@@ -1139,10 +1139,22 @@
 
       /* ================= appearance ================= */
       function resolveRefill(v){ return v === "auto" ? ((window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "white") : v; }
-      function applyAppearance(){
+      /* 「元に戻す」ボタンの文字色: テーマ色に白を混ぜて、暗くした背景の上で 3.5:1 以上になる色にする */
+function toastBtnColor(hex){
+  try {
+    var A = hexRgb(hex), comp = "#5c5c5d";      /* 白い画面の上に出たとき（一番厳しい場合）の、暗くした背景 */
+    for (var tt = 0; tt <= 1.0001; tt += 0.02){
+      var c = "#" + A.map(function(v){ return ("0" + Math.round(v + (255 - v) * tt).toString(16)).slice(-2); }).join("");
+      if (contrastRatio(c, comp) >= 3.5) return c;
+    }
+  } catch(e){}
+  return "#ffffff";
+}
+function applyAppearance(){
         var root = document.documentElement.style;
         var preset = null, i;
         for (i=0;i<THEME_PRESETS.length;i++) if (THEME_PRESETS[i].id === settings.themePreset) preset = THEME_PRESETS[i];
+root.setProperty("--toast-btn", toastBtnColor((settings.themePreset === "custom" || !preset) ? settings.customTheme.frame : preset.theme));
         if (settings.themePreset === "custom" || !preset){
           var c = settings.customTheme;
           var deep = shade(c.frame, -0.22);
@@ -3369,7 +3381,7 @@
         if (any && f && f.focus && document.contains(f) && !/^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){ try { f.focus({ preventScroll: true }); } catch(e){} }
       }
       var returnPop = null;
-      var APP_VERSION = "2026-12-22 r70";
+      var APP_VERSION = "2026-12-22 r72";
       function popsClose(){
         closePops();
         if (returnPop){ var rp = returnPop; returnPop = null; setTimeout(function(){ openPop(rp); updateEvChip(); updateSaveLabel(); }, 60); }
